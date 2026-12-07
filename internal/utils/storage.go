@@ -26,12 +26,12 @@ func GetSize(v any) int {
 func SizeToStorageUnits[T int64 | int | float64](n T) string {
 	switch {
 	case n > GB:
-		return fmt.Sprintf("%.2f%s", float64(n)/(GB), "GB")
+		return fmt.Sprintf("%.2f%s", float64(n)/GB, "GB")
 
 	case n > MB:
-		return fmt.Sprintf("%.2f%s", float64(n)/(MB), "MB")
+		return fmt.Sprintf("%.2f%s", float64(n)/MB, "MB")
 
 	default:
-		return fmt.Sprintf("%.2f%s", float64(n)/(KB), "KB")
+		return fmt.Sprintf("%.2f%s", float64(n)/KB, "KB")
 	}
 }

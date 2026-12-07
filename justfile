@@ -11,4 +11,4 @@ uninstall:
 	@rm -f ~/go/bin/nao
 
 style: 
-	@gofumpt -w ./..
+	@gofumpt -w .
