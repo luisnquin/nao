@@ -107,7 +107,7 @@ func (c VersionCmd) Main() cobra.PositionalArgs {
 					diffLabel = "minor"
 					diff = int(minorDiff)
 				} else if patchDiff := remoteVersion.Patch() - binaryVersion.Patch(); patchDiff > 0 {
-					diffPrinter = ui.GetPrinter("#b32d3a") // Gray
+					diffPrinter = ui.GetPrinter("#8a8a8a") // Gray
 					diffLabel = "patch"
 					diff = int(patchDiff)
 				} else {
