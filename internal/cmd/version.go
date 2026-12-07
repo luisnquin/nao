@@ -28,7 +28,7 @@ type githubTagInfo struct {
 	Name string `json:"name"`
 }
 
-const tagsUrl = "https://api.github.com/repos/luisnquin/nao/tags"
+var tagsUrl = "https://api.github.com/repos/luisnquin/nao/tags"
 
 func BuildVersion(log *zerolog.Logger, config *config.App) VersionCmd {
 	c := VersionCmd{
@@ -216,41 +216,39 @@ func (c VersionCmd) EnsureVersionFile() cobra.PositionalArgs {
 			return nil
 		}
 
-		c.log.Trace().Msg("creating version file...")
+		defer res.Body.Close()
 
-		f, err := os.Create(filePath)
-		if err != nil {
-			c.log.Err(err).Msg("there was an error creating/updating the version file")
-
-			return err
-		}
-
-		tags := make([]*githubTagInfo, 0, 1)
-
-		err = json.NewDecoder(res.Body).Decode(&tags)
-		if err != nil {
-			c.log.Err(err).Msg("wow, there was an error decoding the response body")
-
-			panic(err)
-		}
-
-		c.log.Trace().Interface("last version", tags[0]).Send()
-
-		err = json.NewEncoder(f).Encode(tags[0])
-		if err != nil {
-			c.log.Err(err).Msg("error writting the last version in version file")
-
-			return err
-		}
-
-		c.log.Trace().Msg("closing file and response body...")
-
-		if err := f.Close(); err != nil {
-			c.log.Err(err).Msg("error closing file but not important enough(?)")
+		if res.StatusCode != http.StatusOK {
+			c.log.Warn().Int("status", res.StatusCode).Msg("unexpected response status, skipping version check")
 
 			return nil
 		}
 
-		return res.Body.Close()
+		var tags []githubTagInfo
+
+		if err := json.NewDecoder(res.Body).Decode(&tags); err != nil || len(tags) == 0 {
+			c.log.Warn().Err(err).Int("tags", len(tags)).Msg("unable to read the latest version, skipping version check")
+
+			return nil
+		}
+
+		c.log.Trace().Interface("last version", tags[0]).Send()
+
+		content, err := json.Marshal(tags[0])
+		if err != nil {
+			return err
+		}
+
+		if err := os.MkdirAll(c.config.FS.GetCacheDir(), 0o700); err != nil {
+			c.log.Err(err).Msg("unable to create cache directory")
+
+			return nil
+		}
+
+		if err := os.WriteFile(filePath, content, internal.PermReadWrite); err != nil {
+			c.log.Err(err).Msg("there was an error creating/updating the version file")
+		}
+
+		return nil
 	}
 }
