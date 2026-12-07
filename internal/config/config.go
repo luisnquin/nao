@@ -15,12 +15,13 @@ import (
 
 type (
 	App struct {
-		Editor             EditorConfig   `json:"editor"             yaml:"editor"`
-		Theme              string         `json:"theme"              yaml:"theme"`
-		ReadOnlyOnConflict bool           `json:"readOnlyOnConflict" yaml:"readOnlyOnConflict"`
-		Command            CommandOptions `json:"-"                  yaml:"-"`
-		FS                 FSConfig       `json:"-"                  yaml:"-"`
-		Colors             ui.ColorScheme `json:"-"                  yaml:"-"` // ???
+		Editor              EditorConfig   `json:"editor"             yaml:"editor"`
+		Theme               string         `json:"theme"              yaml:"theme"`
+		ReadOnlyOnConflict  bool           `json:"readOnlyOnConflict" yaml:"readOnlyOnConflict"`
+		DiscordRichPresence bool           `json:"discordRichPresence" yaml:"discordRichPresence"`
+		Command             CommandOptions `json:"-"                  yaml:"-"`
+		FS                  FSConfig       `json:"-"                  yaml:"-"`
+		Colors              ui.ColorScheme `json:"-"                  yaml:"-"` // ???
 
 		log *zerolog.Logger
 	}

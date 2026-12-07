@@ -91,7 +91,7 @@ func (c *NewCmd) Main() cobra.PositionalArgs {
 
 		start := time.Now()
 
-		go handleRichPresence(c.log, "Writing a new note...")
+		go handleRichPresence(c.config, c.log, "Writing a new note...")
 
 		err = RunEditor(cmd.Context(), c.getEditorName(), path)
 		if err != nil {

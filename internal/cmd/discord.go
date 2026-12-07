@@ -6,11 +6,16 @@ import (
 	"github.com/hugolgst/rich-go/client"
 	rich_presence "github.com/hugolgst/rich-go/client"
 	"github.com/luisnquin/nao/v3/internal"
+	"github.com/luisnquin/nao/v3/internal/config"
 	"github.com/rs/zerolog"
 	"github.com/samber/lo"
 )
 
-func handleRichPresence(logger *zerolog.Logger, activityLabel string) {
+func handleRichPresence(config *config.App, logger *zerolog.Logger, activityLabel string) {
+	if !config.DiscordRichPresence {
+		return
+	}
+
 	if err := rich_presence.Login(internal.DISCORD_APP_ID); err != nil {
 		logger.Warn().Err(err).Msg("unable to handshake with rich presence socket :(")
 	} else {
