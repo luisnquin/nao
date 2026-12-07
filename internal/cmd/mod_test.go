@@ -133,3 +133,17 @@ func TestModReadOnlyNeedsEditorSupport(t *testing.T) {
 		t.Fatalf("expected a read-only mode error, got %v", err)
 	}
 }
+
+func TestModReadOnlySessionDoesNotSave(t *testing.T) {
+	cfg, buf, key := newModEnv(t)
+	cfg.ReadOnlyOnConflict = true
+	lockNote(t, cfg, key)
+
+	if err := runMod(cfg, buf, "vim"); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := noteContent(t, cfg, key); got != "original\n" {
+		t.Errorf("read-only session overwrote the note with %q", got)
+	}
+}

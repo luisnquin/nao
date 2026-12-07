@@ -96,6 +96,8 @@ func (c *ModCmd) Main() cobra.PositionalArgs {
 
 		var editorArgs []string
 
+		readOnly := false
+
 		unlock, err := data.Lock(filepath.Join(c.config.FS.GetCacheDir(), nt.Key+".lock"), false)
 
 		switch {
@@ -112,6 +114,7 @@ func (c *ModCmd) Main() cobra.PositionalArgs {
 				return fmt.Errorf("note '%s' is already open and %s has no read-only mode", nt.Tag, editorName)
 			}
 
+			readOnly = true
 			editorArgs = append(editorArgs, flag)
 
 		case errors.Is(err, data.ErrLocked):
@@ -151,6 +154,10 @@ func (c *ModCmd) Main() cobra.PositionalArgs {
 			c.log.Err(err).Msg("error running the editor")
 
 			return err
+		}
+
+		if readOnly {
+			return nil
 		}
 
 		c.log.Trace().Msg("reading content of temporary file...")
