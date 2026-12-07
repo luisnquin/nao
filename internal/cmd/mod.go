@@ -3,11 +3,8 @@ package cmd
 import (
 	"errors"
 	"fmt"
-	"io"
-	"io/fs"
 	"os"
-	"path"
-	"strings"
+	"path/filepath"
 	"time"
 
 	"github.com/luisnquin/nao/v3/internal"
@@ -16,7 +13,6 @@ import (
 	"github.com/luisnquin/nao/v3/internal/models"
 	"github.com/luisnquin/nao/v3/internal/note"
 	"github.com/luisnquin/nao/v3/internal/ui"
-	"github.com/luisnquin/nao/v3/internal/utils"
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
 )
@@ -100,19 +96,29 @@ func (c *ModCmd) Main() cobra.PositionalArgs {
 
 		var editorArgs []string
 
-		unlog, err := c.logKeyInUse(nt.Key)
-		if err != nil {
-			if !c.config.ReadOnlyOnConflict {
-				return err
-			}
+		unlock, err := data.Lock(filepath.Join(c.config.FS.GetCacheDir(), nt.Key+".lock"), false)
 
-			editorArgs = append(editorArgs, getReadOnlyFlag(editorName))
-		} else {
+		switch {
+		case err == nil:
 			defer func() {
-				if err := unlog(); err != nil {
-					panic(err)
+				if err := unlock(); err != nil {
+					c.log.Err(err).Msg("unable to release note lock")
 				}
 			}()
+
+		case errors.Is(err, data.ErrLocked) && c.config.ReadOnlyOnConflict:
+			flag := getReadOnlyFlag(editorName)
+			if flag == "" {
+				return fmt.Errorf("note '%s' is already open and %s has no read-only mode", nt.Tag, editorName)
+			}
+
+			editorArgs = append(editorArgs, flag)
+
+		case errors.Is(err, data.ErrLocked):
+			return fmt.Errorf("note '%s' is already open", nt.Tag)
+
+		default:
+			return err
 		}
 
 		c.log.Trace().Msg("creating temporary file")
@@ -166,58 +172,6 @@ func (c *ModCmd) Main() cobra.PositionalArgs {
 
 		return notesRepo.Update(nt.Key, modifiers...)
 	}
-}
-
-func (c ModCmd) getNameAndContentOfKeysFile() (string, []byte, error) {
-	filePath := path.Join(os.TempDir(), ".nao.keys")
-
-	content, err := os.ReadFile(filePath)
-	if err != nil && errors.Is(err, io.EOF) {
-		return "", nil, err
-	}
-
-	return filePath, content, nil
-}
-
-func (c ModCmd) logKeyInUse(key string) (remove func() error, err error) {
-	fileName, content, err := c.getNameAndContentOfKeysFile()
-	if err != nil {
-		return nil, err
-	}
-
-	separator := "\n"
-
-	if utils.Contains(strings.Split(string(content), separator), key) {
-		return nil, fmt.Errorf("key '%s' already in use", key)
-	}
-
-	err = os.WriteFile(fileName, []byte(key+separator), fs.ModePerm|os.ModeAppend)
-	if err != nil {
-		return nil, err
-	}
-
-	return func() error {
-		fileName, content, err := c.getNameAndContentOfKeysFile()
-		if err != nil {
-			return err
-		}
-
-		keys := strings.Split(string(content), separator)
-
-		updatedKeys := make([]string, 0, len(keys)-1)
-
-		for _, k := range keys {
-			if k != key {
-				updatedKeys = append(updatedKeys, k)
-			}
-		}
-
-		if err := os.Truncate(fileName, 0); err != nil {
-			return err
-		}
-
-		return os.WriteFile(fileName, []byte(strings.Join(updatedKeys, separator)), os.ModePerm)
-	}, nil
 }
 
 func (c *ModCmd) getEditorName() string {
