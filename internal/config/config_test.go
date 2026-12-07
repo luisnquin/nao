@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -39,5 +40,41 @@ func TestBadConfigFilesReturnErrors(t *testing.T) {
 				t.Error("expected an error")
 			}
 		})
+	}
+}
+
+func TestUserConfigOverridesSystemConfig(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no system config file on windows")
+	}
+
+	userFile := newConfigDir(t)
+	if err := os.WriteFile(userFile, []byte("editor:\n  name: nvim\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	systemFile := filepath.Join(t.TempDir(), "config.yml")
+	if err := os.WriteFile(systemFile, []byte("theme: nord\neditor:\n  name: vim\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	defaultFile := systemConfigFile
+	systemConfigFile = systemFile
+
+	t.Cleanup(func() { systemConfigFile = defaultFile })
+
+	logger := zerolog.Nop()
+
+	cfg, err := New(&logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if cfg.Editor.Name != "nvim" {
+		t.Errorf("expected the user editor, got %q", cfg.Editor.Name)
+	}
+
+	if cfg.Theme != "nord" {
+		t.Errorf("expected the system theme, got %q", cfg.Theme)
 	}
 }

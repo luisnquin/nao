@@ -45,7 +45,7 @@ compdef _nao nao
 
 ## Configuration
 
-  Nao keeps its configuration file inside of a `nao` directory and the location depends on your operating system. This program leverages [XDG](https://specifications.freedesktop.org/basedir-spec/basedir-spec-latest.html) to load its various configurations files. For information on the default locations for your OS please see [this link](https://github.com/adrg/xdg/blob/master/README.md).
+  Nao keeps its configuration file inside of a `nao` directory and the location depends on your operating system. This program leverages [XDG](https://specifications.freedesktop.org/basedir-spec/basedir-spec-latest.html) to load its various configurations files. Settings in `/etc/nao/config.yml` (Linux and macOS) are loaded first and overridden by the user file.
 
   | Unix            | macOS                              | Windows               |
   |-----------------|------------------------------------|-----------------------|

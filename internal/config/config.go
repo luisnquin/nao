@@ -49,6 +49,8 @@ type (
 	}
 )
 
+var systemConfigFile = "/etc/nao/config.yml"
+
 func New(logger *zerolog.Logger) (*App, error) {
 	config := App{log: logger}
 
@@ -68,11 +70,13 @@ func New(logger *zerolog.Logger) (*App, error) {
 func (c *App) load() error {
 	c.FS.dirs = appdir.New(internal.AppName)
 
-	files := []string{c.FS.GetConfigFile()}
+	var files []string
 
 	if utils.Contains([]string{"linux", "darwin"}, runtime.GOOS) {
-		files = append(files, "/etc/nao/config.yml")
+		files = append(files, systemConfigFile)
 	}
+
+	files = append(files, c.FS.GetConfigFile())
 
 	c.log.Trace().Strs("target configuration files", files).Msg("reading...")
 
