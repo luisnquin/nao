@@ -50,11 +50,6 @@ in {
               type = types.bool;
               default = false;
             };
-
-            discordRichPresence = mkOption {
-              type = types.bool;
-              default = false;
-            };
           };
         };
       in

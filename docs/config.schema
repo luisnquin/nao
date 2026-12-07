@@ -41,10 +41,6 @@
         "readOnlyOnConflict": {
             "description": "In case an already open note is being called, the program can act in two ways:\n1. Blocking access until the other note is closed.\n2. Opening the note but in read-only mode for the selected editor.\n\nThe reason for this feature is to avoid overwriting issues.",
             "type": "boolean"
-        },
-        "discordRichPresence": {
-            "description": "Show the note being edited as your Discord activity.",
-            "type": "boolean"
         }
     }
 }

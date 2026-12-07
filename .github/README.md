@@ -75,8 +75,6 @@ theme: default
 #
 # The reason for this feature is to avoid overwriting issues
 readOnlyOnConflict: false
-# Show the note being edited as your Discord activity
-discordRichPresence: false
 ```
 
 ## Why did I do this?

@@ -10,10 +10,8 @@ require (
 	github.com/goccy/go-json v0.12.0
 	github.com/google/uuid v1.6.0
 	github.com/gookit/color v1.6.3
-	github.com/hugolgst/rich-go v0.0.0-20240715122152-74618cc1ace2
 	github.com/jedib0t/go-pretty/v6 v6.9.5
 	github.com/rs/zerolog v1.35.1
-	github.com/samber/lo v1.53.0
 	github.com/spf13/cobra v1.10.2
 	github.com/xeonx/timeago v1.0.0-rc5
 	golang.org/x/sys v0.50.0
@@ -32,5 +30,4 @@ require (
 	github.com/xo/terminfo v1.3.1 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	gopkg.in/check.v1 v1.0.0-20200902074654-038fdea0a05b // indirect
-	gopkg.in/natefinch/npipe.v2 v2.0.0-20160621034901-c1b8fa8bdcce // indirect
 )

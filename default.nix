@@ -12,7 +12,7 @@ buildGoModule rec {
     path = ./.;
   };
 
-  vendorHash = "sha256-k35ndeC7lvHi1+P6HbbDDyIzYczZjQGU2YU+gx0H1bk=";
+  vendorHash = "sha256-oiP5L9UpQ4ujDqQcn0IQUoMufeVVKQO/Sdxvx17Dk/Q=";
   doCheck = false;
 
   buildTarget = "./cmd/nao";
