@@ -15,9 +15,10 @@ const (
 
 // Supported terminal editors.
 const (
-	NVim = "nvim"
-	Nano = "nano"
-	Vim  = "vim"
+	NVim    = "nvim"
+	Nano    = "nano"
+	Vim     = "vim"
+	Builtin = "builtin"
 )
 
 // Read write permissions for current user.

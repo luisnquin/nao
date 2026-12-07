@@ -10,6 +10,7 @@
                     "description": "The bin name of the terminal editor to use.",
                     "type": "string",
                     "enum": [
+                        "builtin",
                         "nano",
                         "vim",
                         "nvim"

@@ -10,6 +10,7 @@ import (
 	"github.com/luisnquin/nao/v3/internal"
 	"github.com/luisnquin/nao/v3/internal/config"
 	"github.com/luisnquin/nao/v3/internal/data"
+	"github.com/luisnquin/nao/v3/internal/editor"
 	"github.com/luisnquin/nao/v3/internal/models"
 	"github.com/luisnquin/nao/v3/internal/note"
 	"github.com/luisnquin/nao/v3/internal/ui"
@@ -110,18 +111,38 @@ func (c *ModCmd) Main() cobra.PositionalArgs {
 
 		case errors.Is(err, data.ErrLocked) && c.config.ReadOnlyOnConflict:
 			flag := getReadOnlyFlag(editorName)
-			if flag == "" {
+			if flag == "" && editorName != internal.Builtin {
 				return fmt.Errorf("note '%s' is already open and %s has no read-only mode", nt.Tag, editorName)
 			}
 
 			readOnly = true
-			editorArgs = append(editorArgs, flag)
+
+			if flag != "" {
+				editorArgs = append(editorArgs, flag)
+			}
 
 		case errors.Is(err, data.ErrLocked):
 			return fmt.Errorf("note '%s' is already open", nt.Tag)
 
 		default:
 			return err
+		}
+
+		if editorName == internal.Builtin {
+			start := time.Now()
+
+			err := editor.Run(cmd.Context(), editor.Options{
+				Title:    nt.Tag,
+				Content:  nt.Content,
+				ReadOnly: readOnly,
+				ImageDir: filepath.Join(c.config.FS.GetDataDir(), "images"),
+				Save:     func(s string) error { return notesRepo.Update(nt.Key, note.WithContent(s)) },
+			})
+			if err != nil || readOnly {
+				return err
+			}
+
+			return notesRepo.Update(nt.Key, note.WithSpentTime(time.Since(start)))
 		}
 
 		c.log.Trace().Msg("creating temporary file")
@@ -188,5 +209,5 @@ func (c *ModCmd) getEditorName() string {
 		return c.config.Editor.Name
 	}
 
-	return internal.Nano
+	return internal.Builtin
 }

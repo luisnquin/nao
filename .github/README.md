@@ -56,8 +56,8 @@ compdef _nao nao
 
 # The terminal editor
 editor:
-    # Possible values: nano, vim, nvim
-    name: nano
+    # Possible values: builtin, nano, vim, nvim
+    name: builtin
     extraArgs: []
 # Possible values:
 # - default
@@ -76,6 +76,12 @@ theme: default
 # The reason for this feature is to avoid overwriting issues
 readOnlyOnConflict: false
 ```
+
+## Built-in editor
+
+  `ctrl+s` save, `ctrl+x` exit discarding unsaved changes (cuts when something is selected), `ctrl+q` quit (asks first when there are unsaved changes), `ctrl+z`/`ctrl+y` undo/redo, `ctrl+a` select all, `ctrl+c` copy (quits when nothing is selected). Shift with arrows, home/end or ctrl+arrows selects; click and drag selects and copies on release.
+
+  `ctrl+v` pastes the clipboard: an image is stored in the data directory under `images/` and referenced as `![image](nao:<hash>.png)`. Pasting or dropping an image path does the same. Terminals with kitty graphics unicode placeholders (kitty, ghostty) show images inline; others keep only the reference. Clipboard access uses `wl-paste`/`wl-copy`, `xclip` or `osascript`/`pbcopy`, falling back to OSC 52 for copy.
 
 ## Why did I do this?
 

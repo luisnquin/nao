@@ -1,13 +1,17 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/cip8/autoname"
+	"github.com/luisnquin/nao/v3/internal"
 	"github.com/luisnquin/nao/v3/internal/config"
 	"github.com/luisnquin/nao/v3/internal/data"
+	"github.com/luisnquin/nao/v3/internal/editor"
 	"github.com/luisnquin/nao/v3/internal/note"
 	"github.com/luisnquin/nao/v3/internal/utils"
 	"github.com/rs/zerolog"
@@ -70,24 +74,27 @@ func (c *NewCmd) Main() cobra.PositionalArgs {
 
 		key := utils.GenerateKey()
 
-		path, err := NewFileCached(c.config, key, "")
+		var initial string
+
+		if c.from != "" {
+			n, err := note.Search(c.data, c.from)
+			if err != nil {
+				return err
+			}
+
+			initial = n.Content
+		}
+
+		if c.getEditorName() == internal.Builtin {
+			return c.runBuiltin(cmd, notesRepo, key, initial)
+		}
+
+		path, err := NewFileCached(c.config, key, initial)
 		if err != nil {
 			return err
 		}
 
 		defer os.Remove(path)
-
-		if c.from != "" {
-			note, err := note.Search(c.data, c.from)
-			if err != nil {
-				return err
-			}
-
-			err = os.WriteFile(path, []byte(note.Content), os.ModePerm)
-			if err != nil {
-				return err
-			}
-		}
 
 		start := time.Now()
 
@@ -124,6 +131,48 @@ func (c *NewCmd) Main() cobra.PositionalArgs {
 	}
 }
 
+func (c *NewCmd) runBuiltin(cmd *cobra.Command, notesRepo note.NotesRepository, key, initial string) error {
+	if c.tag == "" {
+		c.tag = autoname.Generate("-")
+	}
+
+	created, start := false, time.Now()
+
+	err := editor.Run(cmd.Context(), editor.Options{
+		Title:    c.tag,
+		Content:  initial,
+		ImageDir: filepath.Join(c.config.FS.GetDataDir(), "images"),
+		Save: func(s string) error {
+			if created {
+				return notesRepo.Update(key, note.WithContent(s))
+			}
+
+			if s == "" {
+				return errors.New("empty content, will not be saved")
+			}
+
+			if _, err := notesRepo.New(s, note.WithTag(c.tag), note.WithKey(key)); err != nil {
+				return err
+			}
+
+			created = true
+
+			return nil
+		},
+	})
+	if err != nil || !created {
+		return err
+	}
+
+	if err := notesRepo.Update(key, note.WithSpentTime(time.Since(start))); err != nil {
+		return err
+	}
+
+	fmt.Fprintln(os.Stdout, key[:10])
+
+	return nil
+}
+
 func (c *NewCmd) getEditorName() string {
 	if c.editor != "" {
 		return c.editor
@@ -133,5 +182,5 @@ func (c *NewCmd) getEditorName() string {
 		return c.config.Editor.Name
 	}
 
-	return "nano"
+	return internal.Builtin
 }

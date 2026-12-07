@@ -2,8 +2,8 @@
 
 # The terminal editor
 editor:
-    # Possible values: nano, vim, nvim
-    name: nano
+    # Possible values: builtin, nano, vim, nvim
+    name: builtin
     extraArgs: []
 # Possible values:
 # - default

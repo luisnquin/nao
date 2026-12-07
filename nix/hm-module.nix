@@ -16,7 +16,7 @@ in {
           options = {
             name = mkOption {
               type = types.str;
-              default = "nano";
+              default = "builtin";
             };
 
             extraArgs = mkOption {
