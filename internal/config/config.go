@@ -2,7 +2,6 @@ package config
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"runtime"
@@ -55,34 +54,9 @@ func New(logger *zerolog.Logger) (*App, error) {
 	config := App{log: logger}
 
 	if err := config.load(); err != nil {
-		logger.Error().Err(err).Msg("an error occurred while loading configuration")
+		logger.Err(err).Msg("an error occurred while loading configuration")
 
-		if os.IsNotExist(err) {
-			logger.Debug().Msg("apparently the error was because there was no configuration file available, creating...")
-
-			logger.Debug().Msg("setting default configuration options...")
-			config.fillOrFix()
-
-			logger.Debug().Msg("configuring theme...")
-			// config.adoptTheme(ui.GetDefaultTheme())
-
-			logger.Debug().Msg("saving default configuration...")
-
-			err = config.save()
-			if err != nil {
-				logger.Error().Err(err).Msg("unexpected error while saving configuration")
-
-				return nil, fmt.Errorf("unable to save configuration file, error: %w", err)
-			}
-
-			logger.Debug().Msg("making a recursive call to create a new configuration object")
-
-			return New(logger)
-		}
-
-		logger.Err(err).Msg("the error cannot be dealt with, sending a panic message")
-
-		panic(err)
+		return nil, err
 	}
 
 	logger.Trace().Msgf("loading '%s' theme or default", config.Theme)
@@ -141,13 +115,4 @@ func (c *App) load() error {
 	}
 
 	return nil
-}
-
-func (c *App) save() error {
-	content, err := yaml.Marshal(c)
-	if err != nil {
-		return fmt.Errorf("unexpected error, cannot encode config to json: %w", err)
-	}
-
-	return os.WriteFile(c.FS.GetConfigFile(), content, internal.PermReadWrite)
 }
