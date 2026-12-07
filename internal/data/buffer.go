@@ -40,15 +40,11 @@ func Load(logger *zerolog.Logger, config *config.App) (*Buffer, error) {
 }
 
 func (b *Buffer) Undo(keys ...string) error {
-	if err := b.loadData(); err != nil {
-		return err
-	}
-
-	for _, key := range keys {
-		delete(b.Notes, key)
-	}
-
-	return b.save()
+	return b.update(func() {
+		for _, key := range keys {
+			delete(b.Notes, key)
+		}
+	})
 }
 
 // Saves the in-memory state of the given notes and the metadata on top of
@@ -64,12 +60,25 @@ func (b *Buffer) Commit(keys ...string) error {
 
 	metadata := b.Metadata
 
+	return b.update(func() {
+		maps.Copy(b.Notes, notes)
+		b.Metadata = metadata
+	})
+}
+
+func (b *Buffer) update(fn func()) error {
+	unlock, err := Lock(b.config.FS.GetDataFile()+".lock", true)
+	if err != nil {
+		return err
+	}
+
+	defer unlock() //nolint:errcheck // closing a lock file only releases the lock
+
 	if err := b.loadData(); err != nil {
 		return err
 	}
 
-	maps.Copy(b.Notes, notes)
-	b.Metadata = metadata
+	fn()
 
 	return b.save()
 }

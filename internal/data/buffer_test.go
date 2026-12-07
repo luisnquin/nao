@@ -1,8 +1,11 @@
 package data_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
+	"sync"
 	"testing"
 
 	"github.com/luisnquin/nao/v3/internal/config"
@@ -110,4 +113,65 @@ func TestCommitDoesNotResurrectDeletedNotes(t *testing.T) {
 	if _, ok := load(t, cfg).Notes["x"]; ok {
 		t.Error("deleted note x came back")
 	}
+}
+
+func TestConcurrentCommitsKeepAllNotes(t *testing.T) {
+	cfg := newConfig(t)
+
+	const n = 32
+
+	var wg sync.WaitGroup
+
+	errs := make(chan error, n)
+
+	for i := 0; i < n; i++ {
+		b := load(t, cfg)
+		key := strconv.Itoa(i)
+
+		wg.Add(1)
+
+		go func() {
+			defer wg.Done()
+
+			b.Notes[key] = models.Note{Tag: key}
+			errs <- b.Commit(key)
+		}()
+	}
+
+	wg.Wait()
+	close(errs)
+
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if got := len(load(t, cfg).Notes); got != n {
+		t.Errorf("expected %d notes, got %d", n, got)
+	}
+}
+
+func TestLockIsExclusive(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.lock")
+
+	unlock, err := data.Lock(path, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := data.Lock(path, false); !errors.Is(err, data.ErrLocked) {
+		t.Fatalf("expected ErrLocked, got %v", err)
+	}
+
+	if err := unlock(); err != nil {
+		t.Fatal(err)
+	}
+
+	unlock, err = data.Lock(path, false)
+	if err != nil {
+		t.Fatalf("lock was not released: %v", err)
+	}
+
+	unlock()
 }
