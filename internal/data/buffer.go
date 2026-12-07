@@ -1,6 +1,8 @@
 package data
 
 import (
+	"maps"
+
 	"github.com/luisnquin/nao/v3/internal/config"
 	"github.com/luisnquin/nao/v3/internal/models"
 	"github.com/rs/zerolog"
@@ -34,11 +36,6 @@ func Load(logger *zerolog.Logger, config *config.App) (*Buffer, error) {
 		return nil, err
 	}
 
-	for k, n := range data.Notes {
-		n.Key = k
-		data.Notes[k] = n
-	}
-
 	return &data, nil
 }
 
@@ -54,38 +51,25 @@ func (b *Buffer) Undo(keys ...string) error {
 	return b.save()
 }
 
-// Saves the current state of the data in the file. If the file
-// doesn't exists then it will be created.
+// Saves the in-memory state of the given notes and the metadata on top of
+// the latest content of the data file.
 func (b *Buffer) Commit(keys ...string) error {
-	metaData := b.Metadata
+	notes := make(map[string]models.Note, len(keys))
 
-	if len(keys) > 0 {
-		keyNote := make(map[string]models.Note, len(keys))
-
-		for _, key := range keys {
-			keyNote[key] = b.Notes[key]
-		}
-
-		if err := b.loadData(); err != nil {
-			return err
-		}
-
-		for k, n := range keyNote {
-			b.Notes[k] = n
-		}
-	} else {
-		if err := b.loadData(); err != nil {
-			return err
+	for _, key := range keys {
+		if n, ok := b.Notes[key]; ok {
+			notes[key] = n
 		}
 	}
 
-	b.Metadata = metaData
+	metadata := b.Metadata
 
-	for k, n := range b.Notes { // TODO: log it
-		if n.Tag == "" { // ? Or should I hide it in the ls command
-			delete(b.Notes, k)
-		}
+	if err := b.loadData(); err != nil {
+		return err
 	}
+
+	maps.Copy(b.Notes, notes)
+	b.Metadata = metadata
 
 	return b.save()
 }

@@ -95,3 +95,19 @@ func TestSaveReplacesTheFileInsteadOfRewritingIt(t *testing.T) {
 		}
 	}
 }
+
+func TestCommitDoesNotResurrectDeletedNotes(t *testing.T) {
+	cfg := newConfig(t)
+	a := load(t, cfg)
+	add(t, a, "x")
+
+	if err := load(t, cfg).Undo("x"); err != nil {
+		t.Fatal(err)
+	}
+
+	add(t, a, "y")
+
+	if _, ok := load(t, cfg).Notes["x"]; ok {
+		t.Error("deleted note x came back")
+	}
+}

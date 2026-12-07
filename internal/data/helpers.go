@@ -47,66 +47,42 @@ func writeFileAtomic(name string, data []byte) error {
 	return os.Rename(f.Name(), name)
 }
 
-// First data load, if there's no file to load then it creates it.
+// Replaces the in-memory state with the content of the data file. A missing
+// file is an empty one.
 func (b *Buffer) loadData() error {
-	if err := b.loadFile(); err != nil {
-		if os.IsNotExist(err) {
-			dataFile := b.config.FS.GetDataFile()
+	dataDir := b.config.FS.GetDataDir()
 
-			err = os.MkdirAll(b.config.FS.GetDataDir(), os.ModePerm)
-			if err != nil {
-				if isHomelessShelterError(err) { // NixOS
-					return ErrRunningOnHomelessShelter
-				}
-
-				return fmt.Errorf("unable to create a new directory in '%s': %w", dataFile, err)
-			}
-
-			file, err := os.Create(dataFile)
-			if err != nil {
-				return fmt.Errorf("unable to create data file %s: %v", dataFile, err)
-			}
-
-			file.WriteString("{}") // Of course an empty file will never be a valid JSON
-
-			err = file.Close()
-			if err != nil {
-				return err
-			}
-
-			return b.loadFile()
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		if isHomelessShelterError(err) { // NixOS
+			return ErrRunningOnHomelessShelter
 		}
 
-		return fmt.Errorf("unexpected error: %w", err)
+		return fmt.Errorf("unable to create directory '%s': %w", dataDir, err)
 	}
 
-	b.log.Trace().Msg("data file has been loaded")
-
-	return nil
-}
-
-// Reloads the data taking it from the expected file. If the file
-// doesn't exists then throws an error and doesn't updates anything.
-func (b *Buffer) loadFile() error {
-	dataFilePath := b.config.FS.GetDataFile()
-
-	data, err := os.ReadFile(dataFilePath)
-	if err != nil {
-		return err
+	content, err := os.ReadFile(b.config.FS.GetDataFile())
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("unable to read data file: %w", err)
 	}
 
-	err = json.Unmarshal(data, b)
-	if err != nil {
-		return fmt.Errorf("unreadable json file: %w", err)
+	b.Notes, b.Metadata = nil, Metadata{}
+
+	if len(content) > 0 {
+		if err := json.Unmarshal(content, b); err != nil {
+			return fmt.Errorf("unreadable json file: %w", err)
+		}
 	}
 
 	if b.Notes == nil {
 		b.Notes = make(map[string]models.Note)
-
-		if err = b.Commit(""); err != nil {
-			return err
-		}
 	}
+
+	for k, n := range b.Notes {
+		n.Key = k
+		b.Notes[k] = n
+	}
+
+	b.log.Trace().Msg("data file has been loaded")
 
 	return nil
 }
