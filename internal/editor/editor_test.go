@@ -1,0 +1,352 @@
+package editor
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"image/png"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
+	"github.com/charmbracelet/x/ansi/kitty"
+)
+
+func typeText(b *buffer, s string) {
+	for _, r := range s {
+		kind := editType
+		if r == ' ' {
+			kind = editOther
+		}
+
+		b.checkpoint(kind)
+		b.insert(string(r))
+	}
+}
+
+func TestBufferEditing(t *testing.T) {
+	b := newBuffer("one\r\ntwo")
+	b.cur = pos{0, 3}
+	b.insert("X\nY")
+
+	if got := b.String(); got != "oneX\nY\ntwo" || b.cur != (pos{1, 1}) {
+		t.Fatalf("insert: %q %v", got, b.cur)
+	}
+
+	b.cur = pos{1, 0}
+	b.backspace()
+
+	if got := b.String(); got != "oneXY\ntwo" || b.cur != (pos{0, 4}) {
+		t.Fatalf("backspace join: %q %v", got, b.cur)
+	}
+
+	b.anchor, b.cur = &pos{0, 3}, pos{1, 1}
+	if a, z, _ := b.selection(); b.text(a, z) != "XY\nt" {
+		t.Fatalf("selection text: %q", b.text(a, z))
+	}
+
+	b.deleteSelection()
+
+	if got := b.String(); got != "onewo" {
+		t.Fatalf("delete selection: %q", got)
+	}
+
+	b = newBuffer("👍🏽x")
+	b.end()
+	b.left()
+	b.left()
+
+	if b.cur.col != 0 {
+		t.Fatalf("left must skip a whole grapheme, col=%d", b.cur.col)
+	}
+}
+
+func TestUndoGroupsWords(t *testing.T) {
+	b := newBuffer("")
+	typeText(b, "ab cd")
+
+	for _, want := range []string{"ab ", "ab", ""} {
+		b.undo()
+
+		if got := b.String(); got != want {
+			t.Fatalf("undo: got %q, want %q", got, want)
+		}
+	}
+
+	b.redo()
+
+	if got := b.String(); got != "ab" {
+		t.Fatalf("redo: %q", got)
+	}
+}
+
+func TestWordMoves(t *testing.T) {
+	b := newBuffer("foo.bar_baz  qux")
+	b.wordRight()
+
+	if b.cur.col != 3 {
+		t.Fatalf("wordRight: %d", b.cur.col)
+	}
+
+	b.wordRight()
+
+	if b.cur.col != 11 {
+		t.Fatalf("wordRight over underscore: %d", b.cur.col)
+	}
+
+	b.end()
+	b.wordLeft()
+
+	if b.cur.col != 13 {
+		t.Fatalf("wordLeft: %d", b.cur.col)
+	}
+
+	b.deleteWordBack()
+
+	if got := b.String(); got != "foo.qux" {
+		t.Fatalf("deleteWordBack: %q", got)
+	}
+}
+
+func TestWrapAndRows(t *testing.T) {
+	segs := wrap("hello world foo", 8)
+	want := [][2]int{{0, 6}, {6, 12}, {12, 15}}
+
+	if len(segs) != len(want) {
+		t.Fatalf("wrap: %v", segs)
+	}
+
+	for i := range want {
+		if segs[i] != want[i] {
+			t.Fatalf("wrap: %v", segs)
+		}
+	}
+
+	img := placement{id: 16, cols: 2, rows: 2}
+	rows := buildLayout([]string{"hello world foo", "ref", "z"}, 8, func(line string) []placement {
+		if line == "ref" {
+			return []placement{img}
+		}
+
+		return nil
+	})
+
+	if len(rows) != 7 || rows[4].img == nil || rows[6].line != 2 {
+		t.Fatalf("layout: %+v", rows)
+	}
+
+	if i := rowOf(rows, pos{0, 6}); i != 1 {
+		t.Fatalf("rowOf start of wrapped row: %d", i)
+	}
+
+	if i := rowOf(rows, pos{0, 15}); i != 2 {
+		t.Fatalf("rowOf line end: %d", i)
+	}
+
+	if c := colAt([]string{"hello world foo"}, rows[0], 50); c != 5 {
+		t.Fatalf("colAt past a wrapped row must stay on it: %d", c)
+	}
+}
+
+func TestImageRefsAndPlaceholders(t *testing.T) {
+	ref := imageRef("0123456789abcdef")
+	if m := refRe.FindStringSubmatch("see " + ref + " here"); m == nil || m[1] != "0123456789abcdef" {
+		t.Fatalf("ref regex: %v", m)
+	}
+
+	row := placeholderRow(placement{id: 20, cols: 2, rows: 1}, 1)
+	cell := string([]rune{kitty.Placeholder, kitty.Diacritic(1), kitty.Diacritic(1)})
+
+	if !strings.HasPrefix(row, "\x1b[38;5;20m") || !strings.Contains(row, cell) {
+		t.Fatalf("placeholder row: %q", row)
+	}
+
+	if p := fit(16, 4000, 100, 80); p.cols != 80 || p.rows != 1 {
+		t.Fatalf("fit wide: %+v", p)
+	}
+
+	if p := fit(16, 100, 4000, 80); p.rows != maxRows {
+		t.Fatalf("fit tall: %+v", p)
+	}
+}
+
+func testImage(t *testing.T, enc func(*bytes.Buffer, image.Image) error) []byte {
+	t.Helper()
+
+	img := image.NewRGBA(image.Rect(0, 0, 30, 40))
+	img.Set(1, 1, color.RGBA{255, 0, 0, 255})
+
+	var buf bytes.Buffer
+	if err := enc(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+
+	return buf.Bytes()
+}
+
+func pngBytes(t *testing.T) []byte {
+	return testImage(t, func(b *bytes.Buffer, i image.Image) error { return png.Encode(b, i) })
+}
+
+func TestStoreImage(t *testing.T) {
+	dir := t.TempDir()
+	raw := pngBytes(t)
+
+	h1, err := storeImage(dir, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	h2, _ := storeImage(dir, raw)
+	if h1 != h2 || len(h1) != 16 {
+		t.Fatalf("hash not stable: %s %s", h1, h2)
+	}
+
+	jpg := testImage(t, func(b *bytes.Buffer, i image.Image) error { return jpeg.Encode(b, i, nil) })
+
+	h3, err := storeImage(dir, jpg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stored, _ := os.ReadFile(filepath.Join(dir, h3+".png"))
+	if _, format, err := image.DecodeConfig(bytes.NewReader(stored)); err != nil || format != "png" {
+		t.Fatalf("jpeg not converted: %s %v", format, err)
+	}
+
+	if _, err := storeImage(dir, []byte("not an image")); err == nil {
+		t.Fatal("garbage accepted")
+	}
+}
+
+func TestPasteDetection(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "my shot.PNG")
+
+	if err := os.WriteFile(path, pngBytes(t), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, in := range []string{path, "'" + path + "'", strings.ReplaceAll(path, " ", `\ `), "file://" + strings.ReplaceAll(path, " ", "%20") + "\n"} {
+		if got, ok := imagePathFromPaste(in); !ok || got != path {
+			t.Fatalf("%q: got %q %v", in, got, ok)
+		}
+	}
+
+	for _, in := range []string{"hello", filepath.Join(dir, "missing.png"), path + "\nmore"} {
+		if _, ok := imagePathFromPaste(in); ok {
+			t.Fatalf("%q detected as image", in)
+		}
+	}
+
+	img, ok := parseAppleData([]byte("«data PNGf89504E470D0A»\n"))
+	if !ok || !bytes.Equal(img, []byte("\x89PNG\r\n")) {
+		t.Fatalf("apple data: %q %v", img, ok)
+	}
+}
+
+func press(m *model, keystroke string) tea.Cmd {
+	k := tea.KeyPressMsg{}
+
+	for _, part := range strings.Split(keystroke, "+") {
+		switch part {
+		case "ctrl":
+			k.Mod |= tea.ModCtrl
+		case "shift":
+			k.Mod |= tea.ModShift
+		default:
+			k.Code = []rune(part)[0]
+		}
+	}
+
+	_, cmd := m.Update(k)
+
+	return cmd
+}
+
+func typeKeys(m *model, s string) {
+	for _, r := range s {
+		m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+}
+
+func TestModelSaveAndQuitGuard(t *testing.T) {
+	var saved string
+
+	m := newModel(Options{Title: "t", Content: "x", Save: func(s string) error { saved = s; return nil }})
+	m.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
+	typeKeys(m, "ab")
+
+	if press(m, "ctrl+q") != nil || !m.confirmQuit {
+		t.Fatal("dirty quit must ask first")
+	}
+
+	press(m, "ctrl+s")
+
+	if saved != "abx" || m.dirty() {
+		t.Fatalf("save: %q dirty=%v", saved, m.dirty())
+	}
+
+	if press(m, "ctrl+q") == nil {
+		t.Fatal("clean quit must quit")
+	}
+
+	typeKeys(m, "c")
+
+	if press(m, "ctrl+x") == nil || saved != "abx" {
+		t.Fatal("ctrl+x without a selection must quit and drop unsaved changes")
+	}
+
+	if !strings.Contains(m.View().Content, " t ") {
+		t.Fatal("status bar missing title")
+	}
+}
+
+func TestModelReadOnly(t *testing.T) {
+	m := newModel(Options{Content: "keep", ReadOnly: true, Save: func(string) error { t.Fatal("saved"); return nil }})
+	m.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
+	typeKeys(m, "zz")
+	press(m, "ctrl+s")
+
+	if m.buf.String() != "keep" || m.status != "read-only" {
+		t.Fatalf("read-only edited: %q %q", m.buf.String(), m.status)
+	}
+}
+
+func TestRendererKeepsPlaceholders(t *testing.T) {
+	dir := t.TempDir()
+
+	hash, err := storeImage(dir, pngBytes(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cell := string([]rune{kitty.Placeholder, kitty.Diacritic(0), kitty.Diacritic(0)})
+
+	for _, profile := range []colorprofile.Profile{colorprofile.TrueColor, colorprofile.ANSI256} {
+		m := newModel(Options{Content: "a\n" + imageRef(hash), ImageDir: dir, Save: func(string) error { return nil }})
+		m.graphics = true
+
+		var out bytes.Buffer
+
+		p := tea.NewProgram(m, tea.WithInput(nil), tea.WithOutput(&out), tea.WithWindowSize(40, 10), tea.WithColorProfile(profile))
+
+		go func() {
+			time.Sleep(300 * time.Millisecond)
+			p.Quit()
+		}()
+
+		if _, err := p.Run(); err != nil {
+			t.Fatal(err)
+		}
+
+		if s := out.String(); !strings.Contains(s, "38;5;16m") || !strings.Contains(s, cell) || !strings.Contains(s, "a=T") {
+			t.Fatalf("%v: placeholders lost in render: %q", profile, s)
+		}
+	}
+}
