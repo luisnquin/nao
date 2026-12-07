@@ -10,7 +10,7 @@ import (
 type Suggest struct{}
 
 func (s Suggest) Suggest(message string) {
-	fmt.Fprintf(os.Stderr, color.HEX("#deda73").Sprintf("\nSuggestion: %s\n", message))
+	fmt.Fprint(os.Stderr, color.HEX("#deda73").Sprintf("\nSuggestion: %s\n", message))
 }
 
 func Error(message string) Suggest {
@@ -34,7 +34,7 @@ func Fatalf(message string, more ...any) Suggest {
 }
 
 func Warn(message string) {
-	fmt.Fprintf(os.Stderr, color.HEX("#fafa91").Sprintf("Warn: %s\n", message))
+	fmt.Fprint(os.Stderr, color.HEX("#fafa91").Sprintf("Warn: %s\n", message))
 }
 
 func Warnf(message string, more ...any) {
