@@ -3,9 +3,9 @@ package data
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/goccy/go-json"
-	"github.com/luisnquin/nao/v3/internal"
 	"github.com/luisnquin/nao/v3/internal/models"
 )
 
@@ -15,7 +15,36 @@ func (b *Buffer) save() error {
 		return fmt.Errorf("unexpected error, can't format data buffer to json: %w", err)
 	}
 
-	return os.WriteFile(b.config.FS.GetDataFile(), data, internal.PermReadWrite)
+	return writeFileAtomic(b.config.FS.GetDataFile(), data)
+}
+
+// Writes to a temporary file in the same directory and renames it over name,
+// so a crash never leaves a truncated file behind.
+func writeFileAtomic(name string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(name), filepath.Base(name)+".*.tmp")
+	if err != nil {
+		return err
+	}
+
+	defer os.Remove(f.Name())
+
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+
+		return err
+	}
+
+	if err := f.Sync(); err != nil {
+		f.Close()
+
+		return err
+	}
+
+	if err := f.Close(); err != nil {
+		return err
+	}
+
+	return os.Rename(f.Name(), name)
 }
 
 // First data load, if there's no file to load then it creates it.
