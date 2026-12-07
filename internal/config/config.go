@@ -1,8 +1,7 @@
 package config
 
 import (
-	"errors"
-	"io"
+	"fmt"
 	"os"
 	"runtime"
 
@@ -86,29 +85,18 @@ func (c *App) load() error {
 		}
 
 		if info.IsDir() {
-			c.log.Trace().Msg("why is the config file a directory? exiting...")
-
-			ui.Fatalf("config file %s is a directory", file).Suggest("delete the directory")
-			os.Exit(1)
+			return fmt.Errorf("config file %s is a directory", file)
 		}
 
 		c.log.Trace().Str("file", file).Msg("loading configuration file...")
 
 		data, err := os.ReadFile(file)
-		if err != nil && !errors.Is(err, io.EOF) {
-			c.log.Err(err).Msg("unexpected error")
-
+		if err != nil {
 			return err
 		}
 
-		c.log.Trace().Msg("encoding configuration file data...")
-
-		err = yaml.Unmarshal(data, c)
-		if err != nil {
-			c.log.Trace().Str("file", file).Msg("config file is not a valid yaml")
-
-			ui.Fatalf("config file %s is not a valid yaml", file).Suggest("fix or delete the file")
-			os.Exit(1)
+		if err := yaml.Unmarshal(data, c); err != nil {
+			return fmt.Errorf("config file %s is not a valid yaml: %w", file, err)
 		}
 
 		c.log.Trace().Msg("file loaded into memory successfully")
