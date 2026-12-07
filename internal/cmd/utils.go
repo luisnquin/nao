@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 
 	"github.com/luisnquin/nao/v3/internal"
@@ -40,12 +39,12 @@ func RunEditor(ctx context.Context, editor, filePath string, args ...string) err
 func NewFileCached(config *config.App, key, content string) (string, error) {
 	cacheDirPath := config.FS.GetCacheDir()
 
-	err := os.MkdirAll(cacheDirPath, os.ModePerm)
+	err := os.MkdirAll(cacheDirPath, 0o700)
 	if err != nil {
 		return "", err
 	}
 
-	f, err := os.Create(filepath.Join(cacheDirPath, key+".tmp"))
+	f, err := os.CreateTemp(cacheDirPath, key+"-*.tmp")
 	if err != nil {
 		return "", err
 	}
