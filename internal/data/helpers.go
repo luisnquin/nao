@@ -15,12 +15,12 @@ func (b *Buffer) save() error {
 		return fmt.Errorf("unexpected error, can't format data buffer to json: %w", err)
 	}
 
-	return writeFileAtomic(b.config.FS.GetDataFile(), data)
+	return WriteFileAtomic(b.config.FS.GetDataFile(), data)
 }
 
-// Writes to a temporary file in the same directory and renames it over name,
+// WriteFileAtomic writes to a temporary file in the same directory and renames it over name,
 // so a crash never leaves a truncated file behind.
-func writeFileAtomic(name string, data []byte) error {
+func WriteFileAtomic(name string, data []byte) error {
 	f, err := os.CreateTemp(filepath.Dir(name), filepath.Base(name)+".*.tmp")
 	if err != nil {
 		return err
