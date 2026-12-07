@@ -115,11 +115,3 @@ func getReadOnlyFlag(editor string) string {
 	}
 	return ""
 }
-
-func getSupportedEditors() []string { // TODO: use it to validate editor
-	return []string{
-		internal.NVim,
-		internal.Nano,
-		internal.Vim,
-	}
-}

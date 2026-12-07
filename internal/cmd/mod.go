@@ -182,8 +182,6 @@ func (c *ModCmd) Main() cobra.PositionalArgs {
 }
 
 func (c *ModCmd) getEditorName() string {
-	// return "kibi"
-
 	if c.editor != "" {
 		return c.editor
 	}
