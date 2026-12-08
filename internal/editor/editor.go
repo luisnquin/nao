@@ -72,6 +72,9 @@ func newModel(opts Options) *model {
 func Run(ctx context.Context, opts Options) error {
 	_, err := tea.NewProgram(newModel(opts), tea.WithContext(ctx)).Run()
 
+	// bubbletea skips the reset for a blinking block, assuming it is the terminal default.
+	fmt.Fprint(os.Stdout, ansi.SetCursorStyle(0))
+
 	return err
 }
 
