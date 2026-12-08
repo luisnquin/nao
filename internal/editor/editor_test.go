@@ -489,3 +489,17 @@ func TestImageRefIsAtomic(t *testing.T) {
 		t.Fatalf("nearest end: %d", c)
 	}
 }
+
+func TestGraphicsTmuxPassthrough(t *testing.T) {
+	t.Setenv("TMUX", "")
+
+	if q := graphicsQuery(); !strings.HasPrefix(q, "\x1b_G") {
+		t.Fatalf("bare query = %q", q)
+	}
+
+	t.Setenv("TMUX", "/tmp/tmux-1000/default,1,0")
+
+	if q := graphicsQuery(); !strings.HasPrefix(q, "\x1bPtmux;\x1b\x1b_G") || !strings.HasSuffix(q, "\x1b\x1b\\\x1b\\") {
+		t.Fatalf("tmux query = %q", q)
+	}
+}

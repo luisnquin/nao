@@ -116,22 +116,32 @@ func transmit(p placement, raw []byte) string {
 			opts = append(append([]string{"a=T", "f=100"}, placementOpts(p)...), opts[1])
 		}
 
-		sb.WriteString(ansi.KittyGraphics([]byte(payload[i:end]), opts...))
+		sb.WriteString(kittyGraphics([]byte(payload[i:end]), opts...))
 	}
 
 	return sb.String()
 }
 
 func place(p placement) string {
-	return ansi.KittyGraphics(nil, append([]string{"a=p"}, placementOpts(p)...)...)
+	return kittyGraphics(nil, append([]string{"a=p"}, placementOpts(p)...)...)
 }
 
 func deleteImage(id int) string {
-	return ansi.KittyGraphics(nil, "a=d", "d=I", "i="+strconv.Itoa(id), "q=2")
+	return kittyGraphics(nil, "a=d", "d=I", "i="+strconv.Itoa(id), "q=2")
+}
+
+// tmux drops APC sequences unless wrapped in its DCS passthrough (needs allow-passthrough on).
+func kittyGraphics(payload []byte, opts ...string) string {
+	seq := ansi.KittyGraphics(payload, opts...)
+	if os.Getenv("TMUX") != "" {
+		return ansi.TmuxPassthrough(seq)
+	}
+
+	return seq
 }
 
 func graphicsQuery() string {
-	return ansi.KittyGraphics([]byte("AAAA"), "i="+strconv.Itoa(queryID), "s=1", "v=1", "a=q", "t=d", "f=24")
+	return kittyGraphics([]byte("AAAA"), "i="+strconv.Itoa(queryID), "s=1", "v=1", "a=q", "t=d", "f=24")
 }
 
 func placeholderRow(p placement, row int) string {
