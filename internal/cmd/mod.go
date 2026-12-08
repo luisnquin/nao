@@ -104,21 +104,7 @@ func BuildMod(log *zerolog.Logger, cfg *config.App, buf *data.Buffer) *cobra.Com
 			}
 
 			if editorName == internal.Builtin {
-				start := time.Now()
-
-				err := editor.Run(cmd.Context(), editor.Options{
-					Title:    nt.Tag,
-					Content:  nt.Content,
-					ReadOnly: readOnly,
-					ImageDir: filepath.Join(cfg.FS.GetDataDir(), "images"),
-					Colors:   editorColors(cfg),
-					Save:     func(s string) error { return notesRepo.Update(nt.Key, note.WithContent(s)) },
-				})
-				if err != nil || readOnly {
-					return err
-				}
-
-				return notesRepo.Update(nt.Key, note.WithSpentTime(time.Since(start)))
+				return modWithBuiltin(cmd, cfg, notesRepo, nt, readOnly)
 			}
 
 			log.Trace().Msg("creating temporary file")
@@ -183,4 +169,22 @@ func BuildMod(log *zerolog.Logger, cfg *config.App, buf *data.Buffer) *cobra.Com
 	flags.StringVar(&editorFlag, "editor", "", "change the default code editor (ignoring configuration file)")
 
 	return cmd
+}
+
+func modWithBuiltin(cmd *cobra.Command, cfg *config.App, notesRepo note.NotesRepository, nt models.Note, readOnly bool) error {
+	start := time.Now()
+
+	err := editor.Run(cmd.Context(), editor.Options{
+		Title:    nt.Tag,
+		Content:  nt.Content,
+		ReadOnly: readOnly,
+		ImageDir: filepath.Join(cfg.FS.GetDataDir(), "images"),
+		Colors:   editorColors(cfg),
+		Save:     func(s string) error { return notesRepo.Update(nt.Key, note.WithContent(s)) },
+	})
+	if err != nil || readOnly {
+		return err
+	}
+
+	return notesRepo.Update(nt.Key, note.WithSpentTime(time.Since(start)))
 }

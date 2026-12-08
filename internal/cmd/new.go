@@ -96,7 +96,7 @@ func BuildNew(log *zerolog.Logger, cfg *config.App, buf *data.Buffer) *cobra.Com
 				return err
 			}
 
-			fmt.Fprintln(os.Stdout, key[:10])
+			fmt.Fprintln(os.Stdout, key[:note.ShortKeySize])
 
 			return nil
 		},
@@ -146,7 +146,7 @@ func newWithBuiltin(cmd *cobra.Command, cfg *config.App, notesRepo note.NotesRep
 		return err
 	}
 
-	fmt.Fprintln(os.Stdout, key[:10])
+	fmt.Fprintln(os.Stdout, key[:note.ShortKeySize])
 
 	return nil
 }

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/Masterminds/semver/v3"
-	"github.com/gookit/color"
 	"github.com/luisnquin/nao/v3/internal"
 	"github.com/luisnquin/nao/v3/internal/config"
 	"github.com/luisnquin/nao/v3/internal/ui"
@@ -22,6 +21,10 @@ type githubTagInfo struct {
 }
 
 var tagsUrl = "https://api.github.com/repos/luisnquin/nao/tags"
+
+func versionFilePath(cfg *config.App) string {
+	return path.Join(cfg.FS.GetCacheDir(), "version_info.json")
+}
 
 func BuildVersion(log *zerolog.Logger, cfg *config.App) *cobra.Command {
 	log.Trace().Msg("the 'version' command has been created")
@@ -44,7 +47,7 @@ func BuildVersion(log *zerolog.Logger, cfg *config.App) *cobra.Command {
 
 			b.WriteString(", ")
 
-			f, err := os.Open(path.Join(cfg.FS.GetCacheDir(), "version_info.json"))
+			f, err := os.Open(versionFilePath(cfg))
 			if err == nil {
 				var tag githubTagInfo
 
@@ -66,50 +69,7 @@ func BuildVersion(log *zerolog.Logger, cfg *config.App) *cobra.Command {
 
 				log.Trace().Msg("parsing binary version...")
 
-				binaryVersion := semver.MustParse(internal.Version)
-
-				if remoteVersion.GreaterThan(binaryVersion) {
-					log.Trace().Msg("binary version is lower than remote version")
-
-					b.WriteString("outdated ")
-
-					var (
-						diffPrinter color.PrinterFace
-						diffLabel   string
-						diff        int
-					)
-
-					if majorDiff := remoteVersion.Major() - binaryVersion.Major(); majorDiff > 0 {
-						diffPrinter = ui.GetPrinter("#b32d3a")
-						diffLabel = "major"
-						diff = int(majorDiff)
-					} else if minorDiff := remoteVersion.Minor() - binaryVersion.Minor(); minorDiff > 0 {
-						diffPrinter = ui.GetPrinter("#ded55b")
-						diffLabel = "minor"
-						diff = int(minorDiff)
-					} else if patchDiff := remoteVersion.Patch() - binaryVersion.Patch(); patchDiff > 0 {
-						diffPrinter = ui.GetPrinter("#8a8a8a")
-						diffLabel = "patch"
-						diff = int(patchDiff)
-					} else {
-						diffPrinter = ui.GetPrinter("#7925c2")
-						diffLabel = "?"
-					}
-
-					if diff > 1 && diffLabel != "?" {
-						diffLabel += "s"
-					}
-
-					b.WriteString(diffPrinter.Sprintf("(↓%d %s)", diff, diffLabel))
-				} else if binaryVersion.GreaterThan(remoteVersion) {
-					log.Trace().Msg("apparently the current version is greater than the latest version available in the remote repository")
-
-					b.WriteString("unstable!")
-				} else {
-					log.Trace().Msg("binary and remote version are synchronized(up-to-date)")
-
-					b.WriteString("updated!")
-				}
+				b.WriteString(versionStatus(remoteVersion, semver.MustParse(internal.Version)))
 			} else {
 				log.Err(err).Msg("there was an error loading version file")
 
@@ -125,12 +85,39 @@ func BuildVersion(log *zerolog.Logger, cfg *config.App) *cobra.Command {
 	}
 }
 
+func versionStatus(remote, binary *semver.Version) string {
+	switch {
+	case binary.GreaterThan(remote):
+		return "unstable!"
+	case !remote.GreaterThan(binary):
+		return "updated!"
+	}
+
+	diffPrinter, diffLabel, diff := ui.GetPrinter("#7925c2"), "?", 0
+
+	if majorDiff := remote.Major() - binary.Major(); majorDiff > 0 {
+		diffPrinter, diffLabel, diff = ui.GetPrinter("#b32d3a"), "major", int(majorDiff)
+	} else if minorDiff := remote.Minor() - binary.Minor(); minorDiff > 0 {
+		diffPrinter, diffLabel, diff = ui.GetPrinter("#ded55b"), "minor", int(minorDiff)
+	} else if patchDiff := remote.Patch() - binary.Patch(); patchDiff > 0 {
+		diffPrinter, diffLabel, diff = ui.GetPrinter("#8a8a8a"), "patch", int(patchDiff)
+	}
+
+	if diff > 1 && diffLabel == "patch" {
+		diffLabel += "es"
+	} else if diff > 1 {
+		diffLabel += "s"
+	}
+
+	return "outdated " + diffPrinter.Sprintf("(↓%d %s)", diff, diffLabel)
+}
+
 func ensureVersionFile(log *zerolog.Logger, cfg *config.App) cobra.PositionalArgs {
 	return func(cmd *cobra.Command, args []string) error {
 		client := http.Client{Timeout: time.Second}
 		hoursToDeemItObsolete := time.Hour * 12
 
-		filePath := path.Join(cfg.FS.GetCacheDir(), "version_info.json")
+		filePath := versionFilePath(cfg)
 
 		log.Trace().
 			Str("http client timeout", client.Timeout.String()).

@@ -44,7 +44,7 @@ func BuildRm(log *zerolog.Logger, buf *data.Buffer) *cobra.Command {
 
 			if !yes {
 				if len(keys) == 1 {
-					ui.YesOrNoPrompt(&yes, "Are you sure you want to delete this note %s(%s/%s)?", tags[0], keys[0][:10], utils.SizeToStorageUnits(maxSize))
+					ui.YesOrNoPrompt(&yes, "Are you sure you want to delete this note %s(%s/%s)?", tags[0], keys[0][:note.ShortKeySize], utils.SizeToStorageUnits(maxSize))
 				} else if len(keys) < 6 {
 					ui.YesOrNoPrompt(&yes, "Are you sure you want to delete %d notes(%s) %v?", len(keys), utils.SizeToStorageUnits(maxSize), tags)
 				} else {

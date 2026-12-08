@@ -18,11 +18,7 @@ func SearchKeyTagsByPrefix(prefix string, data *data.Buffer) []string {
 		}
 
 		if strings.HasPrefix(key, prefix) {
-			if len(key) >= 10 { //nolint:gomnd
-				results = append(results, key[:10])
-			} else {
-				results = append(results, key)
-			}
+			results = append(results, key[:min(len(key), ShortKeySize)])
 		}
 	}
 

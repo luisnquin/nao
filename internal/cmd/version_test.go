@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Masterminds/semver/v3"
 	"github.com/rs/zerolog"
 )
 
@@ -55,5 +56,23 @@ func TestVersionCheckSurvivesBadResponses(t *testing.T) {
 				t.Errorf("expected %q to be cached, got %q", tc.want, content)
 			}
 		})
+	}
+}
+
+func TestVersionStatus(t *testing.T) {
+	cases := map[[2]string]string{
+		{"1.2.3", "1.2.3"}:           "updated!",
+		{"1.2.3", "1.3.0"}:           "unstable!",
+		{"2.0.0", "1.9.9"}:           "↓1 major",
+		{"1.4.0", "1.2.0"}:           "↓2 minors",
+		{"1.2.5", "1.2.3"}:           "↓2 patches",
+		{"1.2.3-rc.2", "1.2.3-rc.1"}: "↓0 ?",
+	}
+
+	for in, want := range cases {
+		got := versionStatus(semver.MustParse(in[0]), semver.MustParse(in[1]))
+		if !strings.Contains(got, want) {
+			t.Errorf("versionStatus(%s, %s) = %q, want %q", in[0], in[1], got, want)
+		}
 	}
 }
