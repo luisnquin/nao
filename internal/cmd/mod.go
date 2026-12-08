@@ -136,6 +136,7 @@ func (c *ModCmd) Main() cobra.PositionalArgs {
 				Content:  nt.Content,
 				ReadOnly: readOnly,
 				ImageDir: filepath.Join(c.config.FS.GetDataDir(), "images"),
+				Colors:   editorColors(c.config),
 				Save:     func(s string) error { return notesRepo.Update(nt.Key, note.WithContent(s)) },
 			})
 			if err != nil || readOnly {

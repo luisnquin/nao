@@ -80,14 +80,18 @@ func storeImage(dir string, raw []byte) (string, error) {
 	return hash, data.WriteFileAtomic(path, raw)
 }
 
-func fit(id, w, h, cols int) placement {
-	cols = max(min(cols, maxCols), 1)
-	scale := min(1, float64(cols*cellW)/float64(w), float64(maxRows*cellH)/float64(h))
+func fit(id, w, h, cols, rows int, grow bool) placement {
+	cols, rows = max(cols, 1), max(rows, 1)
+
+	scale := min(float64(cols*cellW)/float64(w), float64(rows*cellH)/float64(h))
+	if !grow {
+		scale = min(scale, 1)
+	}
 
 	return placement{
 		id:   id,
-		cols: max(1, int(math.Ceil(float64(w)*scale/cellW))),
-		rows: max(1, int(math.Ceil(float64(h)*scale/cellH))),
+		cols: min(cols, max(1, int(math.Ceil(float64(w)*scale/cellW)))),
+		rows: min(rows, max(1, int(math.Ceil(float64(h)*scale/cellH)))),
 	}
 }
 

@@ -142,6 +142,7 @@ func (c *NewCmd) runBuiltin(cmd *cobra.Command, notesRepo note.NotesRepository, 
 		Title:    c.tag,
 		Content:  initial,
 		ImageDir: filepath.Join(c.config.FS.GetDataDir(), "images"),
+		Colors:   editorColors(c.config),
 		Save: func(s string) error {
 			if created {
 				return notesRepo.Update(key, note.WithContent(s))

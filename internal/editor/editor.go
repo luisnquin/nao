@@ -6,12 +6,15 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/gookit/color"
+	"github.com/luisnquin/nao/v3/internal/ui"
 )
 
 const (
@@ -24,6 +27,7 @@ type Options struct {
 	Content  string
 	ReadOnly bool
 	ImageDir string
+	Colors   ui.ColorScheme
 	Save     func(string) error
 }
 
@@ -55,6 +59,7 @@ type model struct {
 	idColors bool
 	pics     map[string]*picture
 	nextID   int
+	viewing  *picture
 }
 
 func newModel(opts Options) *model {
@@ -88,6 +93,15 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *model) handle(msg tea.Msg) tea.Cmd {
+	if m.viewing != nil {
+		switch msg.(type) {
+		case tea.KeyPressMsg, tea.MouseClickMsg:
+			m.viewing = nil
+
+			return nil
+		}
+	}
+
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -113,6 +127,12 @@ func (m *model) handle(msg tea.Msg) tea.Cmd {
 			m.status = "clipboard is empty"
 		}
 	case tea.MouseClickMsg:
+		if pic := m.imageAt(msg.X, msg.Y); pic != nil && msg.Button == tea.MouseLeft {
+			m.viewing = pic
+
+			break
+		}
+
 		p, ok := m.posAt(msg.X, msg.Y)
 		if msg.Button != tea.MouseLeft || !ok {
 			break
@@ -431,7 +451,7 @@ func (m *model) placements(line string) []placement {
 
 	for _, match := range refRe.FindAllStringSubmatch(line, -1) {
 		if p := m.picture(match[1]); p != nil {
-			p.want = fit(p.id, p.w, p.h, m.width-1)
+			p.want = fit(p.id, p.w, p.h, min(m.textWidth(), maxCols), maxRows, false)
 			out = append(out, p.want)
 		}
 	}
@@ -468,12 +488,54 @@ func (m *model) syncImages() tea.Cmd {
 	return tea.Raw(sb.String())
 }
 
-func (m *model) textHeight() int { return max(m.height-1, 1) }
+func (m *model) textHeight() int { return max(m.height-2, 1) }
+
+func (m *model) gutter() int { return len(strconv.Itoa(len(m.buf.lines))) + 2 }
+
+func (m *model) textWidth() int { return max(m.width-m.gutter()-1, 1) }
 
 func (m *model) relayout() {
 	if m.width > 0 {
-		m.rows = buildLayout(m.buf.lines, m.width-1, m.placements)
+		m.rows = buildLayout(m.buf.lines, m.textWidth(), m.placements)
 	}
+
+	if p := m.viewing; p != nil {
+		p.want = fit(p.id, p.w, p.h, m.width, m.height-1, true)
+	}
+}
+
+func (m *model) imageAt(x, y int) *picture {
+	i := m.scroll + y
+	if y >= m.textHeight() || i >= len(m.rows) || m.rows[i].img == nil || x < m.gutter() || x >= m.gutter()+m.rows[i].img.cols {
+		return nil
+	}
+
+	for _, p := range m.pics {
+		if p != nil && p.id == m.rows[i].img.id {
+			return p
+		}
+	}
+
+	return nil
+}
+
+func (m *model) viewImage() string {
+	p := m.viewing.want
+	top := max(0, (m.height-1-p.rows)/2)
+	pad := strings.Repeat(" ", max(0, (m.width-p.cols)/2))
+
+	var sb strings.Builder
+
+	sb.WriteString(strings.Repeat("\n", top))
+
+	for r := range p.rows {
+		sb.WriteString(pad + placeholderRow(p, r) + "\n")
+	}
+
+	sb.WriteString(strings.Repeat("\n", max(0, m.height-1-top-p.rows)))
+	sb.WriteString(styled("\x1b[2m", fmt.Sprintf(" %dx%d  click or any key to close", m.viewing.w, m.viewing.h)))
+
+	return sb.String()
 }
 
 func (m *model) ensureVisible() {
@@ -504,12 +566,50 @@ func (m *model) posAt(x, y int) (pos, bool) {
 		i--
 	}
 
-	return pos{m.rows[i].line, colAt(m.buf.lines, m.rows[i], x)}, true
+	return pos{m.rows[i].line, colAt(m.buf.lines, m.rows[i], max(0, x-m.gutter()))}, true
+}
+
+func fg(c string) string {
+	if c == "" {
+		return ""
+	}
+
+	return "\x1b[" + ui.GetPrinter(c).String() + "m"
+}
+
+func styled(sgr, s string) string {
+	if sgr == "" {
+		return s
+	}
+
+	return sgr + s + "\x1b[0m"
+}
+
+func (m *model) selectionStyle() (string, string) {
+	bg := m.opts.Colors.Two
+	if !ui.IsHex(bg) {
+		return "\x1b[7m", "\x1b[27m"
+	}
+
+	rgb := color.HexToRgb(bg)
+	text := "\x1b[97m"
+
+	if 299*rgb[0]+587*rgb[1]+114*rgb[2] > 150_000 {
+		text = "\x1b[30m"
+	}
+
+	return "\x1b[" + color.HEX(bg, true).String() + "m" + text, "\x1b[49;39m"
 }
 
 func (m *model) View() tea.View {
 	v := tea.View{AltScreen: true, MouseMode: tea.MouseModeCellMotion, WindowTitle: m.opts.Title}
 	if m.width == 0 || len(m.rows) == 0 {
+		return v
+	}
+
+	if m.viewing != nil {
+		v.Content = m.viewImage()
+
 		return v
 	}
 
@@ -523,17 +623,29 @@ func (m *model) View() tea.View {
 		sb.WriteString("\n")
 	}
 
+	sb.WriteString(styled("\x1b[2m", strings.Repeat("─", m.width)) + "\n")
 	sb.WriteString(m.statusBar())
 	v.Content = sb.String()
 
 	if i := rowOf(m.rows, m.buf.cur); i >= m.scroll && i < m.scroll+m.textHeight() {
-		v.Cursor = tea.NewCursor(m.xOf(i), i-m.scroll)
+		v.Cursor = tea.NewCursor(m.gutter()+m.xOf(i), i-m.scroll)
 	}
 
 	return v
 }
 
 func (m *model) drawRow(sb *strings.Builder, r row) {
+	g := m.gutter()
+
+	switch {
+	case r.img != nil || r.start > 0:
+		sb.WriteString(strings.Repeat(" ", g))
+	case r.line == m.buf.cur.line:
+		sb.WriteString(styled("\x1b[1m"+fg(m.opts.Colors.One), fmt.Sprintf("%*d ", g-1, r.line+1)))
+	default:
+		sb.WriteString(styled("\x1b[2m", fmt.Sprintf("%*d ", g-1, r.line+1)))
+	}
+
 	if r.img != nil {
 		sb.WriteString(placeholderRow(*r.img, r.imgRow))
 
@@ -547,18 +659,19 @@ func (m *model) drawRow(sb *strings.Builder, r row) {
 		return sel && !p.before(a) && p.before(z)
 	}
 
+	selOn, selOff := m.selectionStyle()
 	s, on := m.buf.lines[r.line], false
 
 	for c := r.start; c < r.end; {
 		j := nextBoundary(s, c)
 
 		if in := inside(c); in != on {
-			sgr := "\x1b[27m"
 			if in {
-				sgr = "\x1b[7m"
+				sb.WriteString(selOn)
+			} else {
+				sb.WriteString(selOff)
 			}
 
-			sb.WriteString(sgr)
 			on = in
 		}
 
@@ -567,30 +680,32 @@ func (m *model) drawRow(sb *strings.Builder, r row) {
 	}
 
 	if r.last && inside(len(s)) {
-		sb.WriteString("\x1b[7m \x1b[27m")
+		sb.WriteString(selOn + " " + selOff)
 	} else if on {
-		sb.WriteString("\x1b[27m")
+		sb.WriteString(selOff)
 	}
 }
 
 func (m *model) statusBar() string {
-	left := " " + m.opts.Title
+	c := m.opts.Colors
+
+	left := " " + styled("\x1b[1m"+fg(c.One), m.opts.Title)
 	if m.dirty() {
-		left += " [+]"
+		left += " " + styled(fg(c.Seven), "[+]")
 	}
 
 	if m.opts.ReadOnly {
-		left += " [read-only]"
+		left += " " + styled(fg(c.Three), "[read-only]")
 	}
 
-	msg := m.status
-	if msg == "" {
-		msg = hints
+	msg := styled("\x1b[2m", hints)
+	if m.status != "" {
+		msg = styled(fg(c.Two), m.status)
 	}
 
 	cur := m.buf.cur
-	right := fmt.Sprintf("%s  Ln %d, Col %d ", msg, cur.line+1, width(m.buf.lines[cur.line][:cur.col])+1)
+	right := msg + "  " + styled(fg(c.Four), fmt.Sprintf("Ln %d, Col %d", cur.line+1, width(m.buf.lines[cur.line][:cur.col])+1)) + " "
 	gap := max(1, m.width-ansi.StringWidth(left)-ansi.StringWidth(right))
 
-	return "\x1b[7m" + ansi.Truncate(left+strings.Repeat(" ", gap)+right, m.width, "") + "\x1b[27m"
+	return ansi.Truncate(left+strings.Repeat(" ", gap)+right, m.width, "")
 }

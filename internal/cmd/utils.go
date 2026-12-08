@@ -11,9 +11,18 @@ import (
 	"github.com/luisnquin/nao/v3/internal/config"
 	"github.com/luisnquin/nao/v3/internal/data"
 	"github.com/luisnquin/nao/v3/internal/note"
+	"github.com/luisnquin/nao/v3/internal/ui"
 	"github.com/spf13/cobra"
 	"go.yaml.in/yaml/v4"
 )
+
+func editorColors(cfg *config.App) ui.ColorScheme {
+	if internal.NoColor {
+		return ui.ColorScheme{}
+	}
+
+	return cfg.Colors
+}
 
 func RunEditor(ctx context.Context, editor, filePath string, args ...string) error {
 	_, err := exec.LookPath(editor)

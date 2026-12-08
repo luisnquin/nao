@@ -14,7 +14,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/ansi/kitty"
+	"github.com/luisnquin/nao/v3/internal/ui"
 )
 
 func typeText(b *buffer, s string) {
@@ -166,11 +168,11 @@ func TestImageRefsAndPlaceholders(t *testing.T) {
 		t.Fatalf("placeholder row: %q", row)
 	}
 
-	if p := fit(16, 4000, 100, 80); p.cols != 80 || p.rows != 1 {
+	if p := fit(16, 4000, 100, 80, maxRows, false); p.cols != 80 || p.rows != 1 {
 		t.Fatalf("fit wide: %+v", p)
 	}
 
-	if p := fit(16, 100, 4000, 80); p.rows != maxRows {
+	if p := fit(16, 100, 4000, 80, maxRows, false); p.rows != maxRows {
 		t.Fatalf("fit tall: %+v", p)
 	}
 }
@@ -302,7 +304,7 @@ func TestModelSaveAndQuitGuard(t *testing.T) {
 		t.Fatal("ctrl+x without a selection must quit and drop unsaved changes")
 	}
 
-	if !strings.Contains(m.View().Content, " t ") {
+	if !strings.Contains(ansi.Strip(m.View().Content), " t ") {
 		t.Fatal("status bar missing title")
 	}
 }
@@ -348,5 +350,58 @@ func TestRendererKeepsPlaceholders(t *testing.T) {
 		if s := out.String(); !strings.Contains(s, "38;5;16m") || !strings.Contains(s, cell) || !strings.Contains(s, "a=T") {
 			t.Fatalf("%v: placeholders lost in render: %q", profile, s)
 		}
+	}
+}
+
+func TestViewUsesTheme(t *testing.T) {
+	m := newModel(Options{Title: "t", Content: "hello\nworld", Colors: *ui.GetRosePineTheme(), Save: func(string) error { return nil }})
+	m.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
+	m.buf.anchor, m.buf.cur = &pos{0, 0}, pos{0, 3}
+
+	v := m.View()
+	if !strings.Contains(v.Content, "38;2;235;188;186") || !strings.Contains(v.Content, "48;2;156;207;216") {
+		t.Fatalf("theme colors missing: %q", v.Content)
+	}
+
+	if strings.Contains(v.Content, "\x1b[7m") {
+		t.Fatal("reverse video with a hex theme")
+	}
+
+	if v.Cursor.X != m.gutter()+3 {
+		t.Fatalf("cursor x=%d", v.Cursor.X)
+	}
+
+	if p, _ := m.posAt(m.gutter(), 1); p != (pos{1, 0}) {
+		t.Fatalf("click maps to %v", p)
+	}
+}
+
+func TestImageViewer(t *testing.T) {
+	dir := t.TempDir()
+
+	hash, err := storeImage(dir, pngBytes(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	m := newModel(Options{Content: imageRef(hash), ImageDir: dir, Save: func(string) error { return nil }})
+	m.graphics, m.idColors = true, true
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+
+	inline := *m.rows[1].img
+	m.Update(tea.MouseClickMsg{X: m.gutter(), Y: 1, Button: tea.MouseLeft})
+
+	if m.viewing == nil || m.viewing.want.rows != 23 || m.viewing.want.cols != 35 {
+		t.Fatalf("viewer placement: %+v", m.viewing)
+	}
+
+	if s := m.View().Content; !strings.Contains(s, placeholderRow(m.viewing.want, 22)) {
+		t.Fatalf("viewer rows missing: %q", s)
+	}
+
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+
+	if m.viewing != nil || m.pics[hash].want != inline {
+		t.Fatalf("viewer did not close: %+v", m.pics[hash])
 	}
 }
