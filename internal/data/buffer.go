@@ -17,7 +17,7 @@ type (
 	}
 
 	Metadata struct {
-		// The key of the last accessed note.
+		// The key of the last created note.
 		LastCreated KeyTag `json:"lastCreated,omitempty"`
 		// The key of the last accessed/modified note.
 		LastAccess KeyTag `json:"lastAccess,omitempty"`

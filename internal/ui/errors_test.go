@@ -35,9 +35,8 @@ func TestMessagesArePrintedVerbatim(t *testing.T) {
 	const message = "100% done"
 
 	printers := map[string]func(){
-		"Warn":    func() { Warn(message) },
-		"Suggest": func() { Suggest{}.Suggest(message) },
-		"Error":   func() { Error(message) },
+		"Warn":  func() { Warn(message) },
+		"Error": func() { Error(message) },
 	}
 
 	for name, print := range printers {

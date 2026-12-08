@@ -18,131 +18,108 @@ import (
 	"github.com/spf13/cobra"
 )
 
-type NewCmd struct {
-	*cobra.Command
+func BuildNew(log *zerolog.Logger, cfg *config.App, buf *data.Buffer) *cobra.Command {
+	var editorFlag, from, tag string
 
-	log    *zerolog.Logger
-	config *config.App
-	data   *data.Buffer
-	editor string
-	from   string
-	tag    string
-}
+	cmd := &cobra.Command{
+		Use:               "new",
+		Short:             "Creates a new nao file",
+		Args:              cobra.MaximumNArgs(1),
+		SilenceErrors:     true,
+		SilenceUsage:      true,
+		ValidArgsFunction: cobra.NoFileCompletions,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			notesRepo := note.NewRepository(buf)
 
-func BuildNew(log *zerolog.Logger, config *config.App, data *data.Buffer) NewCmd {
-	c := NewCmd{
-		Command: &cobra.Command{
-			Use:               "new",
-			Short:             "Creates a new nao file",
-			Args:              cobra.MaximumNArgs(1),
-			SilenceErrors:     true,
-			SilenceUsage:      true,
-			ValidArgsFunction: cobra.NoFileCompletions,
-		},
-		config: config,
-		data:   data,
-		log:    log,
-	}
-
-	c.RunE = c.Main()
-
-	log.Trace().Msg("the 'new' command has been created")
-
-	flags := c.Flags()
-	flags.StringVar(&c.editor, "editor", "", "change the default code editor (ignoring configuration file)")
-	flags.StringVarP(&c.from, "from", "f", "", "create a copy of another file by ID or tag to edit on it")
-	flags.StringVarP(&c.tag, "tag", "t", "", "assigns a tag to the new file")
-
-	return c
-}
-
-func (c *NewCmd) Main() cobra.PositionalArgs {
-	return func(cmd *cobra.Command, args []string) error {
-		notesRepo := note.NewRepository(c.data)
-
-		if len(args) != 0 && c.tag == "" {
-			c.tag = args[0]
-		}
-
-		if notesRepo.TagExists(c.tag) {
-			if c.data.Metadata.LastCreated.Tag == c.tag {
-				return fmt.Errorf("recently created tag, try 'nao mod %s' or remove it", c.tag)
+			if len(args) != 0 && tag == "" {
+				tag = args[0]
 			}
 
-			return fmt.Errorf("tag already exists, try 'nao mod %s'", c.tag)
-		}
+			if notesRepo.TagExists(tag) {
+				if buf.Metadata.LastCreated.Tag == tag {
+					return fmt.Errorf("recently created tag, try 'nao mod %s' or remove it", tag)
+				}
 
-		key := utils.GenerateKey()
+				return fmt.Errorf("tag already exists, try 'nao mod %s'", tag)
+			}
 
-		var initial string
+			if tag == "" {
+				tag = autoname.Generate("-")
+			}
 
-		if c.from != "" {
-			n, err := note.Search(c.data, c.from)
+			key := utils.GenerateKey()
+
+			var initial string
+
+			if from != "" {
+				n, err := note.Search(buf, from)
+				if err != nil {
+					return err
+				}
+
+				initial = n.Content
+			}
+
+			editorName := resolveEditor(editorFlag, cfg)
+			if editorName == internal.Builtin {
+				return newWithBuiltin(cmd, cfg, notesRepo, key, tag, initial)
+			}
+
+			path, err := NewFileCached(cfg, key, initial)
 			if err != nil {
 				return err
 			}
 
-			initial = n.Content
-		}
+			defer os.Remove(path)
 
-		if c.getEditorName() == internal.Builtin {
-			return c.runBuiltin(cmd, notesRepo, key, initial)
-		}
+			start := time.Now()
 
-		path, err := NewFileCached(c.config, key, initial)
-		if err != nil {
-			return err
-		}
+			if err := RunEditor(cmd.Context(), editorName, path, cfg.Editor.ExtraArgs...); err != nil {
+				return err
+			}
 
-		defer os.Remove(path)
+			content, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
 
-		start := time.Now()
+			if len(content) == 0 {
+				return fmt.Errorf("empty content, will not be saved")
+			}
 
-		err = RunEditor(cmd.Context(), c.getEditorName(), path)
-		if err != nil {
-			return err
-		}
+			_, err = notesRepo.New(string(content),
+				note.WithSpentTime(time.Since(start)),
+				note.WithTag(tag),
+				note.WithKey(key),
+			)
+			if err != nil {
+				return err
+			}
 
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
+			fmt.Fprintln(os.Stdout, key[:10])
 
-		if len(content) == 0 {
-			return fmt.Errorf("empty content, will not be saved")
-		}
-
-		if c.tag == "" {
-			c.tag = autoname.Generate("-")
-		}
-
-		_, err = notesRepo.New(string(content),
-			note.WithSpentTime(time.Now().Sub(start)),
-			note.WithTag(c.tag),
-			note.WithKey(key),
-		)
-		if err != nil {
-			return err
-		}
-
-		fmt.Fprintln(os.Stdout, key[:10])
-
-		return nil
+			return nil
+		},
 	}
+
+	log.Trace().Msg("the 'new' command has been created")
+
+	flags := cmd.Flags()
+	flags.StringVar(&editorFlag, "editor", "", "change the default code editor (ignoring configuration file)")
+	flags.StringVarP(&from, "from", "f", "", "create a copy of another file by ID or tag to edit on it")
+	flags.StringVarP(&tag, "tag", "t", "", "assigns a tag to the new file")
+
+	return cmd
 }
 
-func (c *NewCmd) runBuiltin(cmd *cobra.Command, notesRepo note.NotesRepository, key, initial string) error {
-	if c.tag == "" {
-		c.tag = autoname.Generate("-")
-	}
-
+func newWithBuiltin(cmd *cobra.Command, cfg *config.App, notesRepo note.NotesRepository, key, tag, initial string) error {
 	created, start := false, time.Now()
 
 	err := editor.Run(cmd.Context(), editor.Options{
-		Title:    c.tag,
+		Title:    tag,
 		Content:  initial,
-		ImageDir: filepath.Join(c.config.FS.GetDataDir(), "images"),
-		Colors:   editorColors(c.config),
+		ImageDir: filepath.Join(cfg.FS.GetDataDir(), "images"),
+		Colors:   editorColors(cfg),
 		Save: func(s string) error {
 			if created {
 				return notesRepo.Update(key, note.WithContent(s))
@@ -152,7 +129,7 @@ func (c *NewCmd) runBuiltin(cmd *cobra.Command, notesRepo note.NotesRepository, 
 				return errors.New("empty content, will not be saved")
 			}
 
-			if _, err := notesRepo.New(s, note.WithTag(c.tag), note.WithKey(key)); err != nil {
+			if _, err := notesRepo.New(s, note.WithTag(tag), note.WithKey(key)); err != nil {
 				return err
 			}
 
@@ -172,16 +149,4 @@ func (c *NewCmd) runBuiltin(cmd *cobra.Command, notesRepo note.NotesRepository, 
 	fmt.Fprintln(os.Stdout, key[:10])
 
 	return nil
-}
-
-func (c *NewCmd) getEditorName() string {
-	if c.editor != "" {
-		return c.editor
-	}
-
-	if c.config.Editor.Name != "" {
-		return c.config.Editor.Name
-	}
-
-	return internal.Builtin
 }

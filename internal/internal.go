@@ -2,8 +2,7 @@ package internal
 
 import (
 	"os"
-
-	"github.com/luisnquin/nao/v3/internal/utils"
+	"slices"
 )
 
 // Program metadata.
@@ -27,5 +26,5 @@ const PermReadWrite = 0o600
 // Global flags.
 var (
 	NoColor bool
-	Debug   bool = utils.Contains(os.Args, "--debug")
+	Debug   bool = slices.Contains(os.Args, "--debug")
 )

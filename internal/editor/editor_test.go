@@ -354,7 +354,7 @@ func TestRendererKeepsPlaceholders(t *testing.T) {
 }
 
 func TestViewUsesTheme(t *testing.T) {
-	m := newModel(Options{Title: "t", Content: "hello\nworld", Colors: *ui.GetRosePineTheme(), Save: func(string) error { return nil }})
+	m := newModel(Options{Title: "t", Content: "hello\nworld", Colors: ui.Theme("rose-pine"), Save: func(string) error { return nil }})
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
 	m.buf.anchor, m.buf.cur = &pos{0, 0}, pos{0, 3}
 

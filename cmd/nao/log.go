@@ -1,19 +1,13 @@
 package main
 
 import (
-	"io"
 	"os"
 	"path"
 
 	"github.com/luisnquin/nao/v3/internal"
 )
 
-type LogsWriter interface {
-	io.StringWriter
-	io.Writer
-}
-
-func getAppLogsWriter() LogsWriter {
+func getAppLogsWriter() *os.File {
 	fp := path.Join(os.TempDir(), "nao.log")
 	flags := os.O_CREATE | os.O_RDWR | os.O_APPEND
 

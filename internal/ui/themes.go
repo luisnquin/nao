@@ -1,9 +1,6 @@
 package ui
 
-import "strings"
-
 type ColorScheme struct {
-	Name  string
 	One   string
 	Two   string
 	Three string
@@ -15,62 +12,9 @@ type ColorScheme struct {
 	Nine  string
 }
 
-func (c *ColorScheme) List() []string {
-	return []string{c.One, c.Two, c.Three, c.Four, c.Five, c.Six, c.Seven, c.Eight, c.Nine}
-}
-
-func (c *ColorScheme) Pretty() string {
-	var b strings.Builder
-
-	for _, color := range c.List() {
-		b.WriteString(GetPrinter(color).Sprint("███"))
-	}
-
-	return b.String()
-}
-
-// Theme names.
-const (
-	RosePineDawn = "rose-pine-dawn"
-	RosePineMoon = "rose-pine-moon"
-	BeachDay     = "beach-day"
-	RosePine     = "rose-pine"
-	Nop          = "no-theme"
-	Default      = "default"
-	Party        = "party"
-	Nord         = "nord"
-)
-
-func GetThemeNames() []string {
-	return []string{
-		Default,
-		Party,
-		Nord,
-		BeachDay,
-		RosePineDawn,
-		RosePineMoon,
-		RosePine,
-		Nop,
-	}
-}
-
-func GetThemes() []*ColorScheme {
-	return []*ColorScheme{
-		GetDefaultTheme(),
-		GetNordTheme(),
-		GetPartyTheme(),
-		GetBeachDayTheme(),
-		GetRosePineTheme(),
-		GetRosePineDawnTheme(),
-		GetRosePineMoonTheme(),
-	}
-}
-
-var NoTheme = new(ColorScheme)
-
-func GetDefaultTheme() *ColorScheme {
-	return &ColorScheme{
-		Name:  Default,
+// Rose pine reference: https://rosepinetheme.com/palette
+var themes = map[string]ColorScheme{
+	"default": {
 		One:   "#5ec2d6",
 		Two:   "#7a4de3",
 		Three: "#5094d9",
@@ -78,12 +22,8 @@ func GetDefaultTheme() *ColorScheme {
 		Five:  "#ded9d9",
 		Six:   "#ded9d9",
 		Seven: "#CBC5EA",
-	}
-}
-
-func GetNordTheme() *ColorScheme {
-	return &ColorScheme{
-		Name:  Nord,
+	},
+	"nord": {
 		One:   "#5E81AC",
 		Two:   "#88C0D0",
 		Three: "#5E81AC",
@@ -91,12 +31,8 @@ func GetNordTheme() *ColorScheme {
 		Five:  "#ECEFF4",
 		Six:   "#95969c",
 		Seven: "#8FBCBB",
-	}
-}
-
-func GetPartyTheme() *ColorScheme {
-	return &ColorScheme{
-		Name:  Party,
+	},
+	"party": {
 		One:   "#F7DB69",
 		Two:   "#2bd7e0",
 		Three: "#F7DB69",
@@ -104,12 +40,8 @@ func GetPartyTheme() *ColorScheme {
 		Five:  "#a8e3a9",
 		Six:   "#ba88db",
 		Seven: "#EC1B4B",
-	}
-}
-
-func GetBeachDayTheme() *ColorScheme {
-	return &ColorScheme{
-		Name:  BeachDay,
+	},
+	"beach-day": {
 		One:   "#7cebe9",
 		Two:   "#e0ffcd",
 		Three: "#fbfae1",
@@ -117,14 +49,8 @@ func GetBeachDayTheme() *ColorScheme {
 		Five:  "#5a6968",
 		Six:   "#ffcab0",
 		Seven: "#f1efb9",
-	}
-}
-
-// Rose pine reference: https://rosepinetheme.com/palette
-
-func GetRosePineTheme() *ColorScheme {
-	return &ColorScheme{
-		Name:  RosePine,
+	},
+	"rose-pine": {
 		One:   "#ebbcba", // Rose
 		Two:   "#9ccfd8", // Foam
 		Three: "#f6c177", // Gold
@@ -134,12 +60,8 @@ func GetRosePineTheme() *ColorScheme {
 		Seven: "#eb6f92", // Love
 		Eight: "#31748f", // Pine
 		Nine:  "#908caa", // Subtle
-	}
-}
-
-func GetRosePineDawnTheme() *ColorScheme {
-	return &ColorScheme{
-		Name:  RosePineDawn,
+	},
+	"rose-pine-dawn": {
 		One:   "#ea9a97", // Rose
 		Two:   "#9ccfd8", // Foam
 		Three: "#f6c177", // Gold
@@ -149,14 +71,9 @@ func GetRosePineDawnTheme() *ColorScheme {
 		Seven: "#eb6f92", // Love
 		Eight: "#3e8fb0", // Pine
 		Nine:  "#908caa", // Subtle
-	}
-}
-
-// Awful theme, fix
-
-func GetRosePineMoonTheme() *ColorScheme {
-	return &ColorScheme{
-		Name:  RosePineMoon,
+	},
+	// Awful theme, fix
+	"rose-pine-moon": {
 		One:   "#d7827e", // Rose
 		Two:   "#56949f", // Foam
 		Three: "#ea9d34", // Gold
@@ -166,5 +83,14 @@ func GetRosePineMoonTheme() *ColorScheme {
 		Seven: "#b4637a", // Love
 		Eight: "#286983", // Pine
 		Nine:  "#797593", // Subtle
+	},
+	"no-theme": {},
+}
+
+func Theme(name string) ColorScheme {
+	if scheme, ok := themes[name]; ok {
+		return scheme
 	}
+
+	return themes["default"]
 }

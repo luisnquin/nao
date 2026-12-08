@@ -41,7 +41,7 @@ func TestVersionCheckSurvivesBadResponses(t *testing.T) {
 			c := BuildVersion(&logger, cfg)
 			c.SetContext(context.Background())
 
-			if err := c.PreRunE(c.Command, nil); err != nil {
+			if err := c.PreRunE(c, nil); err != nil {
 				t.Fatal(err)
 			}
 

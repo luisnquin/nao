@@ -15,10 +15,10 @@ type cobraWriter struct {
 	log *zerolog.Logger
 }
 
-func (cw cobraWriter) Write(p []byte) (n int, err error) {
+func (cw cobraWriter) Write(p []byte) (int, error) {
 	cw.log.Err(fmt.Errorf("%s", p)).Msg("from cobra")
 
-	return
+	return len(p), nil
 }
 
 func Execute(ctx context.Context, log *zerolog.Logger, config *config.App, data *data.Buffer) error {
@@ -45,9 +45,6 @@ func Execute(ctx context.Context, log *zerolog.Logger, config *config.App, data 
 	root.SetHelpCommand(&cobra.Command{Hidden: true}) // TODO: complete and return usage func
 	log.Trace().Msg("help command has been hidden")
 
-	// root.CompletionOptions = cobra.CompletionOptions{}
-	// root.ValidArgsFunction
-
 	log.Trace().Msg("root command has been created")
 
 	gFlags := root.PersistentFlags()
@@ -59,19 +56,19 @@ func Execute(ctx context.Context, log *zerolog.Logger, config *config.App, data 
 	log.Trace().Msg("adding commands to root")
 
 	root.AddCommand(
-		BuildCat(log, data).Command,
-		BuildLs(log, config, data).Command,
-		BuildMod(log, config, data).Command,
-		BuildNew(log, config, data).Command,
-		BuildRm(log, config, data).Command,
-		BuildTag(log, config, data).Command,
-		BuildVersion(log, config).Command,
+		BuildCat(log, data),
+		BuildLs(log, config, data),
+		BuildMod(log, config, data),
+		BuildNew(log, config, data),
+		BuildRm(log, data),
+		BuildTag(log, data),
+		BuildVersion(log, config),
 	)
 
 	log.Trace().Msgf("%d children have been added to the root command", len(root.Commands()))
 
 	for _, command := range root.Commands() {
-		name := command.Name() // What a fear in my heart
+		name := command.Name()
 
 		if command.PreRunE != nil {
 			command.PreRunE = PreRunDecorator(log, command.PreRunE)

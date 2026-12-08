@@ -1,11 +1,11 @@
 package cmd
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
 	"os/exec"
-	"strings"
 
 	"github.com/luisnquin/nao/v3/internal"
 	"github.com/luisnquin/nao/v3/internal/config"
@@ -13,7 +13,6 @@ import (
 	"github.com/luisnquin/nao/v3/internal/note"
 	"github.com/luisnquin/nao/v3/internal/ui"
 	"github.com/spf13/cobra"
-	"go.yaml.in/yaml/v4"
 )
 
 func editorColors(cfg *config.App) ui.ColorScheme {
@@ -72,49 +71,6 @@ func KeyTagCompletions(data *data.Buffer) func(cmd *cobra.Command, args []string
 	}
 }
 
-func NavigateMapAndSet(m map[string]any, path string, value any) error {
-	parts := strings.Split(path, ".")
-
-	for i, part := range parts {
-		i++
-
-		if len(parts) == i {
-			m[part] = value
-
-			return nil
-		}
-
-		v, ok := m[part].(map[string]any)
-		if ok {
-			m = v
-		}
-	}
-
-	return fmt.Errorf("key doesn't contain a section: %s", parts[len(parts)-1])
-}
-
-func NavigateMapAndGet(m map[string]any, path string) (string, error) {
-	var result any = m
-
-	parts := strings.Split(path, ".")
-
-	for _, p := range parts {
-		if v, ok := result.(map[string]any); ok {
-			result = v[p]
-		} else {
-			return "", nil
-		}
-	}
-
-	if result == nil {
-		return "", fmt.Errorf("key doesn't contain a section: %s", parts[len(parts)-1])
-	}
-
-	content, _ := yaml.Marshal(result)
-
-	return string(content), nil
-}
-
 func getReadOnlyFlag(editor string) string {
 	switch editor {
 	case internal.Nano:
@@ -123,4 +79,8 @@ func getReadOnlyFlag(editor string) string {
 		return "-R"
 	}
 	return ""
+}
+
+func resolveEditor(flag string, cfg *config.App) string {
+	return cmp.Or(flag, cfg.Editor.Name, internal.Builtin)
 }

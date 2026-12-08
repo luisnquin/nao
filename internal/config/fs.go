@@ -18,10 +18,6 @@ func (c FSConfig) GetConfigFile() string {
 	return path.Join(c.dirs.UserConfig(), "config.yml")
 }
 
-func (c FSConfig) GetConfigDir() string {
-	return c.dirs.UserConfig()
-}
-
 func (c FSConfig) GetCacheDir() string {
 	return c.dirs.UserCache()
 }

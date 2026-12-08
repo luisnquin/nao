@@ -12,14 +12,10 @@ import (
 
 type NotesRepository struct {
 	data *data.Buffer
-	tag  Tagger
 }
 
 func NewRepository(data *data.Buffer) NotesRepository {
-	return NotesRepository{
-		tag:  NewTagger(data),
-		data: data,
-	}
+	return NotesRepository{data}
 }
 
 type ModifyOption func(*models.Note)
@@ -81,7 +77,7 @@ func (r NotesRepository) New(content string, modifiers ...ModifyOption) (string,
 	if note.Tag == "" {
 		note.Tag = autoname.Generate("-")
 	} else {
-		if err := r.tag.IsValidAsNew(note.Tag); err != nil {
+		if err := r.ValidateNewTag(note.Tag); err != nil {
 			return "", err
 		}
 	}
