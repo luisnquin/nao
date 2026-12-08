@@ -19,6 +19,28 @@ var (
 	imageExtensions = []string{".png", ".jpg", ".jpeg", ".gif"}
 )
 
+func has(name string) bool {
+	_, err := exec.LookPath(name)
+
+	return err == nil
+}
+
+var openFile = func(path string) error {
+	name := "xdg-open"
+	if runtime.GOOS == "darwin" {
+		name = "open"
+	}
+
+	cmd := exec.Command(name, path)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+
+	go cmd.Wait() //nolint:errcheck
+
+	return nil
+}
+
 func run(args ...string) ([]byte, error) {
 	return exec.Command(args[0], args[1:]...).Output()
 }
@@ -35,7 +57,7 @@ func readClipboard() ([]byte, string, error) {
 		text, err := run("pbpaste")
 
 		return nil, string(text), err
-	case os.Getenv("WAYLAND_DISPLAY") != "":
+	case os.Getenv("WAYLAND_DISPLAY") != "" && has("wl-paste"):
 		return readTyped([]string{"wl-paste", "--list-types"}, func(mime string) []string {
 			if mime == "" {
 				return []string{"wl-paste", "--no-newline"}
@@ -96,7 +118,7 @@ func writeClipboard(text string) error {
 	switch {
 	case runtime.GOOS == "darwin":
 		args = []string{"pbcopy"}
-	case os.Getenv("WAYLAND_DISPLAY") != "":
+	case os.Getenv("WAYLAND_DISPLAY") != "" && has("wl-copy"):
 		args = []string{"wl-copy"}
 	case os.Getenv("DISPLAY") != "":
 		args = []string{"xclip", "-selection", "clipboard", "-i"}

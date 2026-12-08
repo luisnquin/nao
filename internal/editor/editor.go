@@ -134,9 +134,11 @@ func (m *model) handle(msg tea.Msg) tea.Cmd {
 		}
 
 		p, ok := m.posAt(msg.X, msg.Y)
-		if msg.Button != tea.MouseLeft || !ok {
+		if msg.Button != tea.MouseLeft || !ok || m.openLink(p) {
 			break
 		}
+
+		p.col = nearest(m.buf.lines[p.line], p.col)
 
 		if msg.Mod.Contains(tea.ModShift) {
 			m.buf.extend(true)
@@ -147,7 +149,7 @@ func (m *model) handle(msg tea.Msg) tea.Cmd {
 		m.buf.cur, m.buf.lastEdit, m.goalX, m.dragging = p, editNone, -1, true
 	case tea.MouseMotionMsg:
 		if p, ok := m.posAt(msg.X, msg.Y); ok && m.dragging {
-			m.buf.cur = p
+			m.buf.cur = pos{p.line, nearest(m.buf.lines[p.line], p.col)}
 		}
 	case tea.MouseReleaseMsg:
 		m.dragging = false
@@ -326,7 +328,7 @@ func (m *model) vertical(shift bool, delta int) {
 
 	switch r := m.rows[target]; {
 	case target != i:
-		m.buf.cur = pos{r.line, colAt(m.buf.lines, r, m.goalX)}
+		m.buf.cur = pos{r.line, nearest(m.buf.lines[r.line], colAt(m.buf.lines, r, m.goalX))}
 	case step < 0:
 		m.buf.docStart()
 	default:
@@ -442,8 +444,12 @@ func (m *model) picture(hash string) *picture {
 	return p
 }
 
+func (m *model) inlineImages() bool {
+	return m.graphics && m.idColors && m.opts.ImageDir != ""
+}
+
 func (m *model) placements(line string) []placement {
-	if !m.graphics || !m.idColors || m.opts.ImageDir == "" {
+	if !m.inlineImages() {
 		return nil
 	}
 
@@ -659,31 +665,77 @@ func (m *model) drawRow(sb *strings.Builder, r row) {
 		return sel && !p.before(a) && p.before(z)
 	}
 
-	selOn, selOff := m.selectionStyle()
-	s, on := m.buf.lines[r.line], false
+	s := m.buf.lines[r.line]
+	refs := m.links(s)
+	link := func(col int) bool {
+		for _, ref := range refs {
+			if col >= ref[0] && col < ref[1] {
+				return true
+			}
+		}
+
+		return false
+	}
+
+	selOn, _ := m.selectionStyle()
+	linkOn := "\x1b[4m" + fg(m.opts.Colors.Four)
+	state := ""
 
 	for c := r.start; c < r.end; {
 		j := nextBoundary(s, c)
 
-		if in := inside(c); in != on {
-			if in {
-				sb.WriteString(selOn)
-			} else {
-				sb.WriteString(selOff)
-			}
+		next := ""
+		if link(c) {
+			next += linkOn
+		}
 
-			on = in
+		if inside(c) {
+			next += selOn
+		}
+
+		if next != state {
+			sb.WriteString("\x1b[0m" + next)
+			state = next
 		}
 
 		sb.WriteString(display(s[c:j]))
 		c = j
 	}
 
-	if r.last && inside(len(s)) {
-		sb.WriteString(selOn + " " + selOff)
-	} else if on {
-		sb.WriteString(selOff)
+	if state != "" {
+		sb.WriteString("\x1b[0m")
 	}
+
+	if r.last && inside(len(s)) {
+		sb.WriteString(selOn + " \x1b[0m")
+	}
+}
+
+func (m *model) links(line string) [][]int {
+	if m.opts.ImageDir == "" || m.inlineImages() {
+		return nil
+	}
+
+	return refRe.FindAllStringSubmatchIndex(line, -1)
+}
+
+func (m *model) openLink(p pos) bool {
+	for _, ref := range m.links(m.buf.lines[p.line]) {
+		if p.col < ref[0] || p.col >= ref[1] {
+			continue
+		}
+
+		path := filepath.Join(m.opts.ImageDir, m.buf.lines[p.line][ref[2]:ref[3]]+".png")
+		if _, err := os.Stat(path); err != nil {
+			m.status = "image not found"
+		} else if err := openFile(path); err != nil {
+			m.status = "open: " + err.Error()
+		}
+
+		return true
+	}
+
+	return false
 }
 
 func (m *model) statusBar() string {

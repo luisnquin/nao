@@ -294,10 +294,32 @@ func (b *buffer) deleteWordBack() {
 	b.deleteRange(b.cur, end)
 }
 
+func snap(s string, col int, forward bool) int {
+	for _, r := range refRe.FindAllStringIndex(s, -1) {
+		if r[0] < col && col < r[1] {
+			if forward {
+				return r[1]
+			}
+
+			return r[0]
+		}
+	}
+
+	return col
+}
+
+func nearest(s string, col int) int {
+	if a := snap(s, col, false); col-a <= snap(s, col, true)-col {
+		return a
+	}
+
+	return snap(s, col, true)
+}
+
 func (b *buffer) left() {
 	switch {
 	case b.cur.col > 0:
-		b.cur.col = prevBoundary(b.lines[b.cur.line], b.cur.col)
+		b.cur.col = snap(b.lines[b.cur.line], prevBoundary(b.lines[b.cur.line], b.cur.col), false)
 	case b.cur.line > 0:
 		b.cur.line--
 		b.cur.col = len(b.lines[b.cur.line])
@@ -307,7 +329,7 @@ func (b *buffer) left() {
 func (b *buffer) right() {
 	switch line := b.lines[b.cur.line]; {
 	case b.cur.col < len(line):
-		b.cur.col = nextBoundary(line, b.cur.col)
+		b.cur.col = snap(line, nextBoundary(line, b.cur.col), true)
 	case b.cur.line < len(b.lines)-1:
 		b.cur = pos{b.cur.line + 1, 0}
 	}
@@ -332,7 +354,7 @@ func (b *buffer) wordLeft() {
 		col -= size
 	}
 
-	b.cur.col = col
+	b.cur.col = snap(line, col, false)
 }
 
 func (b *buffer) wordRight() {
@@ -355,7 +377,7 @@ func (b *buffer) wordRight() {
 		col += size
 	}
 
-	b.cur.col = col
+	b.cur.col = snap(line, col, true)
 }
 
 func (b *buffer) home() { b.cur.col = 0 }

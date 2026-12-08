@@ -405,3 +405,87 @@ func TestImageViewer(t *testing.T) {
 		t.Fatalf("viewer did not close: %+v", m.pics[hash])
 	}
 }
+
+func TestImageLinkFallback(t *testing.T) {
+	dir := t.TempDir()
+
+	hash, err := storeImage(dir, pngBytes(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var opened string
+
+	orig := openFile
+	openFile = func(path string) error { opened = path; return nil }
+
+	t.Cleanup(func() { openFile = orig })
+
+	m := newModel(Options{Content: "x " + imageRef(hash), ImageDir: dir, Save: func(string) error { return nil }})
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 10})
+
+	if !strings.Contains(m.View().Content, "\x1b[4m") {
+		t.Fatal("image ref not underlined without inline graphics")
+	}
+
+	m.Update(tea.MouseClickMsg{X: m.gutter(), Y: 0, Button: tea.MouseLeft})
+
+	if opened != "" {
+		t.Fatalf("click outside the ref opened %q", opened)
+	}
+
+	m.Update(tea.MouseClickMsg{X: m.gutter() + 4, Y: 0, Button: tea.MouseLeft})
+
+	if opened != filepath.Join(dir, hash+".png") {
+		t.Fatalf("opened %q", opened)
+	}
+}
+
+func TestImageRefIsAtomic(t *testing.T) {
+	ref := imageRef("0123456789abcdef")
+	z := 1 + len(ref)
+
+	b := newBuffer("a" + ref + "b")
+	b.cur = pos{0, 1}
+	b.right()
+
+	if b.cur.col != z {
+		t.Fatalf("right must jump over the ref: %d", b.cur.col)
+	}
+
+	b.left()
+
+	if b.cur.col != 1 {
+		t.Fatalf("left must jump over the ref: %d", b.cur.col)
+	}
+
+	b.deleteForward()
+
+	if got := b.String(); got != "ab" {
+		t.Fatalf("delete forward: %q", got)
+	}
+
+	b = newBuffer("a" + ref + "b")
+	b.cur = pos{0, z}
+	b.backspace()
+
+	if got := b.String(); got != "ab" {
+		t.Fatalf("backspace: %q", got)
+	}
+
+	b = newBuffer("a" + ref + "b")
+	b.cur = pos{0, z}
+	b.deleteWordBack()
+
+	if got := b.String(); got != "ab" {
+		t.Fatalf("delete word back: %q", got)
+	}
+
+	if c := nearest("a"+ref, 3); c != 1 {
+		t.Fatalf("nearest start: %d", c)
+	}
+
+	if c := nearest("a"+ref, z-2); c != z {
+		t.Fatalf("nearest end: %d", c)
+	}
+}
