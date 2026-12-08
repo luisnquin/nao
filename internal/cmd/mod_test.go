@@ -67,10 +67,14 @@ func newModEnv(t *testing.T) (*config.App, *data.Buffer, string) {
 }
 
 func runMod(cfg *config.App, buf *data.Buffer, editor string) error {
+	return runModArgs(cfg, buf, "n", "--editor", editor)
+}
+
+func runModArgs(cfg *config.App, buf *data.Buffer, args ...string) error {
 	logger := zerolog.Nop()
 
 	c := BuildMod(&logger, cfg, buf)
-	c.SetArgs([]string{"n", "--editor", editor})
+	c.SetArgs(args)
 
 	return c.ExecuteContext(context.Background())
 }
@@ -145,5 +149,30 @@ func TestModReadOnlySessionDoesNotSave(t *testing.T) {
 
 	if got := noteContent(t, cfg, key); got != "original\n" {
 		t.Errorf("read-only session overwrote the note with %q", got)
+	}
+}
+
+func TestModLatestOpensLastModifiedNote(t *testing.T) {
+	cfg, buf, key := newModEnv(t)
+
+	other, err := note.NewRepository(buf).New("other\n", note.WithTag("m"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := runMod(cfg, buf, "fakeed"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := runModArgs(cfg, buf, "--latest", "--editor", "fakeed"); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := noteContent(t, cfg, key); got != "original\nedited\nedited\n" {
+		t.Errorf("--latest did not open the last modified note, got %q", got)
+	}
+
+	if got := noteContent(t, cfg, other); got != "other\n" {
+		t.Errorf("--latest opened the last created note, got %q", got)
 	}
 }

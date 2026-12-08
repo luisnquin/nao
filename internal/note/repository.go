@@ -91,6 +91,7 @@ func (r NotesRepository) New(content string, modifiers ...ModifyOption) (string,
 		Tag: note.Tag,
 		Key: key,
 	}
+	r.data.Metadata.LastAccess = r.data.Metadata.LastCreated
 
 	r.data.Notes[key] = note
 
@@ -107,6 +108,7 @@ func (r NotesRepository) Update(key string, modifiers ...ModifyOption) error {
 		option(&note)
 	}
 
+	r.data.Metadata.LastAccess = data.KeyTag{Tag: note.Tag, Key: key}
 	r.data.Notes[key] = note
 
 	return r.data.Commit(key)
