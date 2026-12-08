@@ -80,13 +80,16 @@ func BuildVersion(log *zerolog.Logger, cfg *config.App) *cobra.Command {
 					)
 
 					if majorDiff := remoteVersion.Major() - binaryVersion.Major(); majorDiff > 0 {
-						diffPrinter = ui.GetPrinter("#b32d3a")						diffLabel = "major"
+						diffPrinter = ui.GetPrinter("#b32d3a")
+						diffLabel = "major"
 						diff = int(majorDiff)
 					} else if minorDiff := remoteVersion.Minor() - binaryVersion.Minor(); minorDiff > 0 {
-						diffPrinter = ui.GetPrinter("#ded55b")						diffLabel = "minor"
+						diffPrinter = ui.GetPrinter("#ded55b")
+						diffLabel = "minor"
 						diff = int(minorDiff)
 					} else if patchDiff := remoteVersion.Patch() - binaryVersion.Patch(); patchDiff > 0 {
-						diffPrinter = ui.GetPrinter("#8a8a8a")						diffLabel = "patch"
+						diffPrinter = ui.GetPrinter("#8a8a8a")
+						diffLabel = "patch"
 						diff = int(patchDiff)
 					} else {
 						diffPrinter = ui.GetPrinter("#7925c2")
