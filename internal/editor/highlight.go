@@ -31,7 +31,7 @@ var (
 	ruleRe    = regexp.MustCompile(`^\s*([-*_])(\s*[-*_]){2,}\s*$`)
 	quoteRe   = regexp.MustCompile(`^\s*>`)
 	listRe    = regexp.MustCompile(`^\s*(?:[-*+]|\d+[.)])\s(\[[ xX]\]\s)?`)
-	inlineRe  = regexp.MustCompile("(`[^`]+`)|(\\*\\*[^*]+\\*\\*|__[^_]+__)|(~~[^~]+~~)|(\\*[^*\\s][^*]*\\*|\\b_[^_\\s][^_]*_\\b)|(!?\\[[^\\]]*\\]\\([^)\\s]*\\))|(https?://\\S+)")
+	inlineRe  = regexp.MustCompile("(`[^`]+`)|(\\*\\*[^*]+\\*\\*|__[^_]+__)|(~~[^~]+~~)|(\\*[^*\\s][^*]*\\*|\\b_[^_\\s][^_]*_\\b)|(!?\\[[^\\]]*\\]\\([^)\\s]*\\))|(https?://\\S+)|(\\[[^\\]]+\\])")
 	codeRe    = regexp.MustCompile(`(//.*|#.*|--\s.*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|` + "`[^`]*`" + `)|\b(\d[\w.]*)\b|\b(func|function|fn|def|return|if|else|elif|for|while|do|switch|case|default|break|continue|import|from|package|var|let|const|class|struct|type|interface|enum|go|defer|select|range|true|false|nil|null|None|True|False|self|this|new|async|await|try|catch|except|finally|raise|throw|in|pub|use|impl|mut|match|and|or|not|then|fi|done|esac|local|export)\b`)
 )
 
@@ -113,6 +113,8 @@ func inline(line string, from int, t theme) []span {
 			sgr = "\x1b[3m"
 		case g[10] >= 0, g[12] >= 0:
 			sgr = t.link
+		case g[14] >= 0:
+			sgr = t.mark
 		}
 
 		out = append(out, span{from + g[0], from + g[1], sgr})

@@ -13,6 +13,7 @@ func TestHighlight(t *testing.T) {
 		"```",
 		"> quote",
 		"see https://x.io",
+		"a [note] and [link](u)",
 	}, th)
 
 	checks := []struct {
@@ -33,6 +34,8 @@ func TestHighlight(t *testing.T) {
 		{6, 0, "\x1b[3mM"},
 		{6, 3, "\x1b[3m"},
 		{7, 5, "L"},
+		{8, 4, "M"},
+		{8, 15, "L"},
 	}
 
 	for _, c := range checks {

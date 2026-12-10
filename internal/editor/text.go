@@ -382,6 +382,17 @@ func (b *buffer) wordRight() {
 
 func (b *buffer) home() { b.cur.col = 0 }
 
+func (b *buffer) paragraph(dir int) {
+	blank := func(i int) bool { return strings.TrimSpace(b.lines[i]) == "" }
+
+	i := max(0, min(b.cur.line+dir, len(b.lines)-1))
+	for i > 0 && i < len(b.lines)-1 && (blank(i) || !blank(i-1)) {
+		i += dir
+	}
+
+	b.cur = pos{i, 0}
+}
+
 func (b *buffer) end() { b.cur.col = len(b.lines[b.cur.line]) }
 
 func (b *buffer) docStart() { b.cur = pos{} }

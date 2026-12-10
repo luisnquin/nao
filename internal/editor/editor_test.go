@@ -333,6 +333,27 @@ func TestModelSaveAndQuitGuard(t *testing.T) {
 	}
 }
 
+func TestParagraphJump(t *testing.T) {
+	m := newModel(Options{Content: "a\nb\n\nc\nd\n\n\ne"})
+	m.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
+
+	for _, want := range []int{3, 7, 7} {
+		m.Update(tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModCtrl})
+
+		if m.buf.cur != (pos{want, 0}) {
+			t.Fatalf("ctrl+down: got %v, want line %d", m.buf.cur, want)
+		}
+	}
+
+	for _, want := range []int{3, 0} {
+		m.Update(tea.KeyPressMsg{Code: tea.KeyUp, Mod: tea.ModCtrl})
+
+		if m.buf.cur != (pos{want, 0}) {
+			t.Fatalf("ctrl+up: got %v, want line %d", m.buf.cur, want)
+		}
+	}
+}
+
 func TestModelReadOnly(t *testing.T) {
 	m := newModel(Options{Content: "keep", ReadOnly: true, Save: func(string) error { t.Fatal("saved"); return nil }})
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 10})

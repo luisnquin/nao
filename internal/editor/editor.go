@@ -247,6 +247,10 @@ func (m *model) navigate(msg tea.KeyPressMsg) tea.Cmd {
 		m.move(shift, m.buf.wordLeft)
 	case "ctrl+right", "alt+right":
 		m.move(shift, m.buf.wordRight)
+	case "ctrl+up":
+		m.move(shift, func() { m.buf.paragraph(-1) })
+	case "ctrl+down":
+		m.move(shift, func() { m.buf.paragraph(1) })
 	case "home":
 		m.move(shift, m.buf.home)
 	case "end":
