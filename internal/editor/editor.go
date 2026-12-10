@@ -218,7 +218,7 @@ func (m *model) key(msg tea.KeyPressMsg) tea.Cmd {
 		}
 	case "esc":
 		m.buf.anchor = nil
-	case "enter", "shift+enter":
+	case "enter", "shift+enter", "ctrl+j":
 		m.edit(editOther, m.buf.newline)
 	case "backspace", "shift+backspace":
 		m.edit(editDelete, m.buf.backspace)

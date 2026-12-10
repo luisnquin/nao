@@ -333,6 +333,18 @@ func TestModelSaveAndQuitGuard(t *testing.T) {
 	}
 }
 
+func TestCtrlJInsertsNewline(t *testing.T) {
+	m := newModel(Options{})
+	m.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
+	typeKeys(m, "a")
+	press(m, "ctrl+j")
+	typeKeys(m, "b")
+
+	if got := m.buf.String(); got != "a\nb" {
+		t.Fatalf("got %q", got)
+	}
+}
+
 func TestParagraphJump(t *testing.T) {
 	m := newModel(Options{Content: "a\nb\n\nc\nd\n\n\ne"})
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
