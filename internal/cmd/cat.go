@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -11,16 +12,29 @@ import (
 )
 
 func BuildCat(log *zerolog.Logger, buf *data.Buffer) *cobra.Command {
-	log.Trace().Msg("the 'cat' command has been created")
+	var latest bool
 
-	return &cobra.Command{
-		Use:               "cat",
+	cmd := &cobra.Command{
+		Use:               "cat [<id> | <tag>]...",
 		Short:             "Displays the note in the standard output",
-		Args:              cobra.MinimumNArgs(1),
+		Args:              cobra.ArbitraryArgs,
 		SilenceErrors:     true,
 		SilenceUsage:      true,
 		ValidArgsFunction: KeyTagCompletions(buf),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if latest {
+				nt, err := note.NewRepository(buf).LastAccessed()
+				if err != nil {
+					return err
+				}
+
+				args = append(args, nt.Key)
+			}
+
+			if len(args) == 0 {
+				return errors.New("requires at least one id or tag, or --latest")
+			}
+
 			for i, arg := range args {
 				log.Trace().Msgf("searching key or tag '%s', %d/%d", arg, i+1, len(args))
 
@@ -39,4 +53,10 @@ func BuildCat(log *zerolog.Logger, buf *data.Buffer) *cobra.Command {
 			return nil
 		},
 	}
+
+	log.Trace().Msg("the 'cat' command has been created")
+
+	cmd.Flags().BoolVarP(&latest, "latest", "l", false, "display the last accessed file")
+
+	return cmd
 }

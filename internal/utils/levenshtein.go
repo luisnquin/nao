@@ -8,8 +8,9 @@ const maximumLevenshteinDistance = 3
 // the best candidate between the options to match with
 // the target.
 //
-// If returns an empty result in case the nearest distance
-// is greater than 3.
+// Returns an empty result when the nearest distance is greater
+// than a third of the target length, capped at 3, so short
+// targets only match near-identical candidates.
 func CalculateNearestString(candidates []string, target string) string {
 	bestCandidate, shorterDistance := "", 100
 
@@ -21,7 +22,7 @@ func CalculateNearestString(candidates []string, target string) string {
 		}
 	}
 
-	if shorterDistance > maximumLevenshteinDistance {
+	if shorterDistance > min(maximumLevenshteinDistance, max(1, len(target)/3)) {
 		return ""
 	}
 

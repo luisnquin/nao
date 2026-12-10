@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -13,16 +14,29 @@ import (
 )
 
 func BuildRm(log *zerolog.Logger, buf *data.Buffer) *cobra.Command {
-	var yes bool
+	var yes, latest bool
 
 	cmd := &cobra.Command{
 		Use:               "rm [<id> | <tag>]...",
 		Short:             "Removes a file",
-		Args:              cobra.MinimumNArgs(1),
+		Args:              cobra.ArbitraryArgs,
 		SilenceUsage:      true,
 		SilenceErrors:     true,
 		ValidArgsFunction: KeyTagCompletions(buf),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if latest {
+				nt, err := note.NewRepository(buf).LastAccessed()
+				if err != nil {
+					return err
+				}
+
+				args = append(args, nt.Key)
+			}
+
+			if len(args) == 0 {
+				return errors.New("requires at least one id or tag, or --latest")
+			}
+
 			repo := note.NewRepository(buf)
 
 			keys := make([]string, 0, len(args))
@@ -70,7 +84,9 @@ func BuildRm(log *zerolog.Logger, buf *data.Buffer) *cobra.Command {
 
 	log.Trace().Msg("the 'rm' command has been created")
 
-	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "to pretend to be sure")
+	flags := cmd.Flags()
+	flags.BoolVarP(&yes, "yes", "y", false, "to pretend to be sure")
+	flags.BoolVarP(&latest, "latest", "l", false, "remove the last accessed file")
 
 	return cmd
 }
