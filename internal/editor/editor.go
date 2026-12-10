@@ -52,7 +52,8 @@ type model struct {
 	goalX         int
 	rows          []row
 	status        string
-	confirmQuit   bool
+	asking        bool
+	styles        []lineStyle
 	dragging      bool
 	graphics      bool
 	// The renderer downsamples colors, and image IDs travel as 256-color foregrounds.
@@ -171,23 +172,26 @@ func (m *model) handle(msg tea.Msg) tea.Cmd {
 }
 
 func (m *model) key(msg tea.KeyPressMsg) tea.Cmd {
-	confirmQuit := m.confirmQuit
-	m.confirmQuit, m.status = false, ""
+	if m.asking {
+		return m.answer(msg.Keystroke())
+	}
+
+	m.status = ""
 
 	switch msg.Keystroke() {
 	case "ctrl+s":
 		m.save()
 	case "ctrl+q":
-		return m.quit(confirmQuit)
+		return m.quit()
 	case "ctrl+c":
 		if _, _, ok := m.buf.selection(); ok {
 			return m.copySelection()
 		}
 
-		return m.quit(confirmQuit)
+		return m.quit()
 	case "ctrl+x":
 		if _, _, ok := m.buf.selection(); !ok {
-			return m.quit(true)
+			return m.quit()
 		}
 
 		cmd := m.copySelection()
@@ -358,13 +362,37 @@ func (m *model) save() {
 
 func (m *model) dirty() bool { return m.buf.String() != m.saved }
 
-func (m *model) quit(confirmed bool) tea.Cmd {
-	if m.dirty() && !confirmed {
-		m.confirmQuit, m.status = true, "unsaved changes, press again to quit"
+func (m *model) quit() tea.Cmd {
+	if m.dirty() {
+		m.asking, m.status = true, "save changes? (y)es (n)o (esc) cancel"
 
 		return nil
 	}
 
+	return m.exit()
+}
+
+func (m *model) answer(key string) tea.Cmd {
+	switch key {
+	case "y", "Y":
+		m.asking = false
+		if m.save(); m.dirty() {
+			return nil
+		}
+	case "n", "N":
+		m.asking = false
+	case "esc", "ctrl+c":
+		m.asking, m.status = false, ""
+
+		return nil
+	default:
+		return nil
+	}
+
+	return m.exit()
+}
+
+func (m *model) exit() tea.Cmd {
 	var sb strings.Builder
 
 	for _, p := range m.pics {
@@ -506,6 +534,7 @@ func (m *model) textWidth() int { return max(m.width-m.gutter()-1, 1) }
 func (m *model) relayout() {
 	if m.width > 0 {
 		m.rows = buildLayout(m.buf.lines, m.textWidth(), m.placements)
+		m.styles = highlight(m.buf.lines, m.theme())
 	}
 
 	if p := m.viewing; p != nil {
@@ -687,7 +716,7 @@ func (m *model) drawRow(sb *strings.Builder, r row) {
 	for c := r.start; c < r.end; {
 		j := nextBoundary(s, c)
 
-		next := ""
+		next := m.styles[r.line].at(c)
 		if link(c) {
 			next += linkOn
 		}

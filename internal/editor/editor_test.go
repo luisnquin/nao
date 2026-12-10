@@ -284,8 +284,12 @@ func TestModelSaveAndQuitGuard(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
 	typeKeys(m, "ab")
 
-	if press(m, "ctrl+q") != nil || !m.confirmQuit {
+	if press(m, "ctrl+q") != nil || !m.asking {
 		t.Fatal("dirty quit must ask first")
+	}
+
+	if press(m, "x") != nil || func() tea.Cmd { _, c := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape}); return c }() != nil || m.asking || m.buf.String() != "abx" {
+		t.Fatal("esc must cancel the prompt and keep the buffer")
 	}
 
 	press(m, "ctrl+s")
@@ -300,8 +304,28 @@ func TestModelSaveAndQuitGuard(t *testing.T) {
 
 	typeKeys(m, "c")
 
-	if press(m, "ctrl+x") == nil || saved != "abx" {
-		t.Fatal("ctrl+x without a selection must quit and drop unsaved changes")
+	if press(m, "ctrl+x") != nil || !m.asking {
+		t.Fatal("dirty ctrl+x must ask first")
+	}
+
+	if press(m, "y") == nil || saved != "abcx" {
+		t.Fatalf("y must save and quit, saved %q", saved)
+	}
+
+	typeKeys(m, "d")
+	press(m, "ctrl+x")
+
+	if press(m, "n") == nil || saved != "abcx" {
+		t.Fatal("n must quit without saving")
+	}
+
+	fail := newModel(Options{Save: func(string) error { return os.ErrPermission }})
+	fail.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
+	typeKeys(fail, "z")
+	press(fail, "ctrl+x")
+
+	if press(fail, "y") != nil || !strings.HasPrefix(fail.status, "save failed") {
+		t.Fatal("a failed save must keep the editor open")
 	}
 
 	if !strings.Contains(ansi.Strip(m.View().Content), " t ") {
