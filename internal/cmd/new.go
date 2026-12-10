@@ -3,6 +3,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -48,6 +49,29 @@ func BuildNew(log *zerolog.Logger, cfg *config.App, buf *data.Buffer) *cobra.Com
 			}
 
 			key := utils.GenerateKey()
+
+			if piped, ok := cmd.InOrStdin().(*os.File); ok && !isTerminal(piped) {
+				if from != "" {
+					return errors.New("--from cannot be combined with piped input")
+				}
+
+				content, err := io.ReadAll(piped)
+				if err != nil {
+					return err
+				}
+
+				if len(content) == 0 {
+					return errors.New("empty content, will not be saved")
+				}
+
+				if _, err := notesRepo.New(string(content), note.WithTag(tag), note.WithKey(key)); err != nil {
+					return err
+				}
+
+				fmt.Fprintln(cmd.OutOrStdout(), key[:note.ShortKeySize])
+
+				return nil
+			}
 
 			var initial string
 

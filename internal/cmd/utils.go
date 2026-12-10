@@ -71,6 +71,12 @@ func KeyTagCompletions(data *data.Buffer) func(cmd *cobra.Command, args []string
 	}
 }
 
+func isTerminal(f *os.File) bool {
+	info, err := f.Stat()
+
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
+}
+
 func getReadOnlyFlag(editor string) string {
 	switch editor {
 	case internal.Nano:
