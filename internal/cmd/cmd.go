@@ -40,7 +40,10 @@ func Execute(ctx context.Context, log *zerolog.Logger, config *config.App, data 
 		TraverseChildren:           false,
 		DisableSuggestions:         false,
 		SuggestionsMinimumDistance: 2,
+		Version:                    internal.Version,
 	}
+
+	root.SetVersionTemplate("nao (" + internal.Kind + ") {{.Version}}\n")
 
 	root.SetHelpCommand(&cobra.Command{Hidden: true}) // TODO: complete and return usage func
 	log.Trace().Msg("help command has been hidden")
