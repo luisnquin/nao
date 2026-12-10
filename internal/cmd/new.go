@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/cip8/autoname"
@@ -60,7 +61,7 @@ func BuildNew(log *zerolog.Logger, cfg *config.App, buf *data.Buffer) *cobra.Com
 					return err
 				}
 
-				if len(content) == 0 {
+				if strings.TrimSpace(string(content)) == "" {
 					return errors.New("empty content, will not be saved")
 				}
 
