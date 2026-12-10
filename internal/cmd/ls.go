@@ -4,9 +4,11 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gookit/color"
@@ -18,7 +20,6 @@ import (
 	"github.com/luisnquin/nao/v3/internal/models"
 	"github.com/luisnquin/nao/v3/internal/note"
 	"github.com/luisnquin/nao/v3/internal/ui"
-	"github.com/luisnquin/nao/v3/internal/utils"
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
 	"github.com/xeonx/timeago"
@@ -64,7 +65,7 @@ func BuildLs(log *zerolog.Logger, cfg *config.App, buf *data.Buffer) *cobra.Comm
 			}
 
 			if asCSV || asJSON {
-				return printRecords(notes, asCSV)
+				return printRecords(os.Stdout, notes, asCSV)
 			}
 
 			log.Trace().Msg("rendering table...")
@@ -104,50 +105,58 @@ func printKeys(keys []string, long, asJSON bool) error {
 	return nil
 }
 
-func printRecords(notes []models.Note, asCSV bool) error {
-	header := []string{"ID", "TAG", "SIZE", "LAST UPDATE", "CREATION DATE", "TIME SPENT", "VERSION"}
-	rows := make([][]string, len(notes))
+type record struct {
+	ID         string    `json:"id"`
+	Tag        string    `json:"tag"`
+	Size       int       `json:"size"`
+	Lines      int       `json:"lines"`
+	Words      int       `json:"words"`
+	LastUpdate time.Time `json:"lastUpdate"`
+	CreatedAt  time.Time `json:"createdAt,omitzero"`
+	TimeSpent  int64     `json:"timeSpent"`
+	Version    int       `json:"version"`
+}
+
+// printRecords writes notes for scripts: sizes in bytes, RFC3339 dates and time spent in seconds.
+func printRecords(w io.Writer, notes []models.Note, asCSV bool) error {
+	records := make([]record, len(notes))
 
 	for i, n := range notes {
-		rows[i] = []string{
-			n.Key, n.Tag, n.ReadableSize(),
-			timeago.English.Format(n.LastUpdate),
-			timeago.English.Format(n.CreatedAt),
-			n.TimeSpent.Round(time.Second).String(),
-			strconv.Itoa(n.Version),
+		lines := strings.Count(n.Content, "\n")
+		if n.Content != "" && !strings.HasSuffix(n.Content, "\n") {
+			lines++
+		}
+
+		records[i] = record{
+			ID: n.Key, Tag: n.Tag, Size: n.Size(), Lines: lines, Words: len(strings.Fields(n.Content)),
+			LastUpdate: n.LastUpdate, CreatedAt: n.CreatedAt,
+			TimeSpent: int64(n.TimeSpent.Seconds()), Version: n.Version,
 		}
 	}
 
-	if asCSV {
-		for i, column := range header {
-			header[i] = utils.ToPascalCase(column)
+	if !asCSV {
+		return json.NewEncoder(w).Encode(records)
+	}
+
+	csvWriter := csv.NewWriter(w)
+	csvWriter.Write([]string{"id", "tag", "size", "lines", "words", "lastUpdate", "createdAt", "timeSpent", "version"})
+
+	for _, r := range records {
+		createdAt := ""
+		if !r.CreatedAt.IsZero() {
+			createdAt = r.CreatedAt.Format(time.RFC3339)
 		}
 
-		csvWriter := csv.NewWriter(os.Stdout)
-		csvWriter.Comma = ';'
-
-		csvWriter.Write(header)
-		csvWriter.WriteAll(rows)
-		csvWriter.Flush()
-
-		return csvWriter.Error()
+		csvWriter.Write([]string{
+			r.ID, r.Tag, strconv.Itoa(r.Size), strconv.Itoa(r.Lines), strconv.Itoa(r.Words),
+			r.LastUpdate.Format(time.RFC3339), createdAt,
+			strconv.FormatInt(r.TimeSpent, 10), strconv.Itoa(r.Version),
+		})
 	}
 
-	for i, column := range header {
-		header[i] = utils.ToCamelCase(column)
-	}
+	csvWriter.Flush()
 
-	content := make([]map[string]string, len(rows))
-
-	for i := range content {
-		content[i] = make(map[string]string, len(header))
-
-		for j, column := range header {
-			content[i][column] = rows[i][j]
-		}
-	}
-
-	return json.NewEncoder(os.Stdout).Encode(content)
+	return csvWriter.Error()
 }
 
 func printTable(cfg *config.App, notes []models.Note) {
