@@ -1,12 +1,13 @@
 package cmd
 
 import (
+	"cmp"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -26,7 +27,10 @@ import (
 )
 
 func BuildLs(log *zerolog.Logger, cfg *config.App, buf *data.Buffer) *cobra.Command {
-	var quiet, long, asJSON, asCSV bool
+	var (
+		quiet, long, asJSON, asCSV bool
+		sortBy                     string
+	)
 
 	cmd := &cobra.Command{
 		Use:               "ls",
@@ -52,11 +56,11 @@ func BuildLs(log *zerolog.Logger, cfg *config.App, buf *data.Buffer) *cobra.Comm
 
 			notes := notesRepo.Slice()
 
-			log.Trace().Msg("sorting notes by last update")
+			log.Trace().Str("by", sortBy).Msg("sorting notes")
 
-			sort.SliceStable(notes, func(i, j int) bool {
-				return notes[i].LastUpdate.After(notes[j].LastUpdate)
-			})
+			if err := sortNotes(notes, sortBy); err != nil {
+				return err
+			}
 
 			if !long {
 				for i := range notes {
@@ -83,8 +87,36 @@ func BuildLs(log *zerolog.Logger, cfg *config.App, buf *data.Buffer) *cobra.Comm
 	flags.BoolVarP(&quiet, "quiet", "q", false, "only display file ID's")
 	flags.BoolVar(&asCSV, "csv", false, "the displayed output will be in CSV format")
 	flags.BoolVar(&asJSON, "json", false, "the displayed output will be in JSON format")
+	flags.StringVarP(&sortBy, "sort", "s", "updated", "sort by updated, created, size, spent or tag")
+
+	cmd.RegisterFlagCompletionFunc("sort", cobra.FixedCompletions(
+		[]string{"updated", "created", "size", "spent", "tag"}, cobra.ShellCompDirectiveNoFileComp))
 
 	return cmd
+}
+
+// sortNotes orders by tag ascending, everything else descending.
+func sortNotes(notes []models.Note, by string) error {
+	var order func(a, b models.Note) int
+
+	switch by {
+	case "updated":
+		order = func(a, b models.Note) int { return b.LastUpdate.Compare(a.LastUpdate) }
+	case "created":
+		order = func(a, b models.Note) int { return b.CreatedAt.Compare(a.CreatedAt) }
+	case "size":
+		order = func(a, b models.Note) int { return cmp.Compare(b.Size(), a.Size()) }
+	case "spent":
+		order = func(a, b models.Note) int { return cmp.Compare(b.TimeSpent, a.TimeSpent) }
+	case "tag":
+		order = func(a, b models.Note) int { return strings.Compare(a.Tag, b.Tag) }
+	default:
+		return fmt.Errorf("unknown sort field %q", by)
+	}
+
+	slices.SortStableFunc(notes, order)
+
+	return nil
 }
 
 func printKeys(keys []string, long, asJSON bool) error {

@@ -10,6 +10,25 @@ import (
 	"github.com/luisnquin/nao/v3/internal/models"
 )
 
+func TestSortNotes(t *testing.T) {
+	notes := []models.Note{{Tag: "b", Content: "x"}, {Tag: "c", Content: "xxx"}, {Tag: "a", Content: "xx"}}
+
+	for by, want := range map[string]string{"tag": "abc", "size": "cab"} {
+		if err := sortNotes(notes, by); err != nil {
+			t.Fatal(err)
+		}
+
+		got := notes[0].Tag + notes[1].Tag + notes[2].Tag
+		if got != want {
+			t.Errorf("%s: got %s, want %s", by, got, want)
+		}
+	}
+
+	if sortNotes(notes, "nope") == nil {
+		t.Error("expected an error for an unknown field")
+	}
+}
+
 func TestPrintRecords(t *testing.T) {
 	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	notes := []models.Note{{
