@@ -57,6 +57,7 @@ func Execute(ctx context.Context, log *zerolog.Logger, config *config.App, data 
 
 	root.AddCommand(
 		BuildCat(log, data),
+		BuildGrep(log, config, data),
 		BuildLs(log, config, data),
 		BuildMod(log, config, data),
 		BuildNew(log, config, data),
