@@ -1,27 +1,12 @@
 package utils
 
-import (
-	"encoding/json"
-	"fmt"
-)
+import "fmt"
 
 const (
 	MB = 1 << 20
 	GB = 1 << 30
 	KB = 1 << 10
 )
-
-// Returns an human-readable representation of the size of the passed JSON value.
-func GetHumanReadableSize(v any) string {
-	return SizeToStorageUnits(int64(GetSize(v)))
-}
-
-// Returns the size of the passed JSON value.
-func GetSize(v any) int {
-	content, _ := json.Marshal(v)
-
-	return len(content)
-}
 
 func SizeToStorageUnits[T int64 | int | float64](n T) string {
 	switch {
@@ -30,6 +15,9 @@ func SizeToStorageUnits[T int64 | int | float64](n T) string {
 
 	case n > MB:
 		return fmt.Sprintf("%.2f%s", float64(n)/MB, "MB")
+
+	case n < KB:
+		return fmt.Sprintf("%vB", n)
 
 	default:
 		return fmt.Sprintf("%.2f%s", float64(n)/KB, "KB")

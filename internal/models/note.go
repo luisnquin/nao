@@ -19,9 +19,9 @@ type Note struct {
 }
 
 func (n *Note) Size() int {
-	return utils.GetSize(n)
+	return len(n.Content)
 }
 
 func (n *Note) ReadableSize() string {
-	return utils.GetHumanReadableSize(n)
+	return utils.SizeToStorageUnits(n.Size())
 }
