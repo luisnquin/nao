@@ -27,7 +27,7 @@
 
 ```bash
 # Requires go 1.27>=
-$ go install github.com/luisnquin/nao/v3/cmd/nao@v3.5.0
+$ go install github.com/luisnquin/nao/v3/cmd/nao@v3.5.1
 ```
 
 ## Completions
