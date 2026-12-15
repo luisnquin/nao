@@ -1,12 +1,22 @@
+version: "2"
 linters:
-  enable-all: true
-  disable-all: false
-  fast: false
+  default: all
   disable:
     - depguard
-    - nosnakecase
-linters-settings:
-  funlen:
-    lines: 75
-    statements: 40
-    ignore-comments: true
+    - exhaustruct
+    - gomodguard
+    - wsl
+  settings:
+    funlen:
+      lines: 75
+      statements: 40
+      ignore-comments: true
+  exclusions:
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+formatters:
+  enable:
+    - gofumpt
