@@ -5,7 +5,7 @@
 }:
 buildGoModule rec {
   pname = "nao";
-  version = "3.5.1";
+  version = "3.6.0";
 
   src = builtins.path {
     name = "nao";

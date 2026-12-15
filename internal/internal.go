@@ -9,7 +9,7 @@ import (
 const (
 	AppName = "nao"
 	Kind    = "azoricum"
-	Version = "v3.5.1"
+	Version = "v3.6.0"
 )
 
 // Supported terminal editors.
