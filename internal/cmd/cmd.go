@@ -45,7 +45,7 @@ func Execute(ctx context.Context, log *zerolog.Logger, config *config.App, data 
 
 	root.SetVersionTemplate("nao (" + internal.Kind + ") {{.Version}}\n")
 
-	root.SetHelpCommand(&cobra.Command{Hidden: true}) // TODO: complete and return usage func
+	root.SetHelpCommand(&cobra.Command{Hidden: true})
 	log.Trace().Msg("help command has been hidden")
 
 	log.Trace().Msg("root command has been created")
